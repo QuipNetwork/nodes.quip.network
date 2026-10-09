@@ -244,11 +244,16 @@ Set `QUIP_GPU_UTILIZATION` in `.env` to cap each miner's GPU SM share (`CUDA_MPS
 
 ### Rollback
 
-If you need to undo the conversion: restore the original `data/config.toml` from the backup and remove the v0.2 file.
+If you need to undo the conversion: the converter moved everything that was in `data/` into `data/.v0.1_backup/`, and backed up `.env` to `.env.v0.1_backup` if it migrated it. Stop the current stack, then put both back (on a host where your uid is not 1000, the miner has re-owned `data/`, so these may need `sudo`):
 
 ```bash
-cp data/.v0.1_backup/config.toml data/config.toml
+docker compose --profile cpu down   # or cuda
+rm data/config.toml
+cp -a data/.v0.1_backup/. data/
+mv .env.v0.1_backup .env   # only if the converter migrated .env
 ```
+
+Files the v0.2 stack created in `data/` since the conversion stay in place. Keep `data/.v0.1_backup/` until the v0.1 node runs again.
 
 The v0.1 containers can be re-created from a v0.1 checkout of this repo (`git checkout main` if `main` still points at the v0.1 line, or `git checkout <pre-v0.2-sha>`). Bind-mounted data survives across both stacks.
 
