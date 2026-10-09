@@ -402,7 +402,7 @@ The index persists in `dashboard-data-120/dashboard.db`, so it survives containe
 
 ### Validator setup
 
-Every node bundles a local substrate validator, so just starting the `cpu` or `cuda` profile makes you a validator. What changes by deployment:
+Every `cpu` or `cuda` profile runs a local node with `--validator`. That alone does not make it one of the chain's active validators: on runtime 119 that takes owner-bound session keys, a bond and Foundation approval (see below). Mining registration is separate. What changes by deployment:
 
 - **Inbound `:20049`** (Caddy) — required for the dashboard/RPC surface to be reachable from the public internet.
 - **Inbound `:30333/tcp+udp`** (libp2p) — same priority as `:20049`. Lets other validators dial yours so you're a participating peer instead of a leaf. Mining works without it (outbound to bootnodes is enough), but your peer count stays in the single digits.
@@ -413,23 +413,13 @@ After bringing the stack up, verify `:20049` and `:30333` are reachable from the
 
 The validator boots against `chain-specs/aglais-network.json` by default (see [Aglais](#aglais-the-quip-test-network) below). For a self-contained dev chain, use `make localdev` (see [Local dev chain](#local-dev-chain)).
 
-```bash
-# 1. Start the stack — chain spec is already in place
-docker compose --profile cpu up -d
+Start the normal stack with `docker compose --profile cpu up -d` (or `cuda`). Ordinary miner operators do not need session keys.
 
-# 3. Rotate session keys — substrate generates and stores them under the
-#    keystore in ./data/aglais-120-chain-db/chains/<id>/keystore/. The returned
-#    hex pubkey gets bound to your validator account via session.setKeys.
-curl -fsSL -H 'Content-Type: application/json' \
-     -d '{"jsonrpc":"2.0","id":1,"method":"author_rotateKeys","params":[]}' \
-     https://<QUIP_HOSTNAME>/rpc
+Joining the validator set is a separate, approved step on runtime 120. Follow the developers.quip.network guide [Run A Validator (TestNet)](https://developers.quip.network/docs/nodes/run-a-validator-testnet). In short: generate session keys bound to your stash with `author_rotateKeysWithOwner`, which returns the keys and an ownership proof; bond AGLS, register the keys with `session.set_keys(keys, proof)` and declare that you validate (the portal's **Bond & Validate** sends these together); then wait for the Quip Foundation to approve the stash and for the next validator election. Keys from plain `author_rotateKeys` carry no ownership proof and cannot be registered.
 
-# 4. Submit session.setKeys from your controller account using the pubkey
-#    above, via Polkadot.js Apps pointed at wss://<QUIP_HOSTNAME>/rpc.
-```
+This stack runs the validator with `--unsafe-rpc-external --rpc-methods=safe`, so it refuses `author_rotateKeysWithOwner`, even from the same host. On a Linux host, use the guide's [Session keys on the Run A Node stack](https://developers.quip.network/docs/nodes/run-a-validator-testnet#session-keys-on-the-run-a-node-stack) recipe instead: it starts a short-lived second node on 127.0.0.1 that writes the keys into this validator's keystore. **Do not switch a publicly proxied validator to unsafe RPC to get around the refusal.** Authorized bootnode operators insert their genesis authority keys with the [bootnode key-insertion runbook](docs/testnet-deployment.md#session-keys-babe--grandpa) instead.
 
 Notes:
-- `--rpc-methods=safe` blocks `author_rotateKeys` from external callers as a hardening default. Run step 3 from inside the docker network (e.g. `docker compose exec quip-validator …` with the substrate node's curl) if your remote `/rpc` blocks the call.
 - Running **two validators on one host** is not supported — the upstream litep2p transport's wildcard binding causes a port collision when multiple validators share a docker bridge. Use separate hosts or separate docker networks.
 - **The validator database grows without bound, and that's the supported configuration.** It runs with `--state-pruning=archive --blocks-pruning=archive`, keeping every state trie and block body from genesis. Size the disk for that. You can reclaim disk by overriding both flags in a `docker-compose.override.yml`, but pruning breaks the dashboard: its descriptor worker scans from genesis and fails with `State already discarded` once it reads past the pruning window. A pruned node isn't a recommended configuration and likely reduces your point awards on the SNAG platform. Only prune if you accept losing the dashboard.
 - The validator's libp2p node key is auto-generated at first start (under `data/aglais-120-chain-db/chains/<id>/network/secret_ed25519`). To pin a stable peer id across recreations, generate the key explicitly with `key generate-node-key --file /data/node-key` and add `--node-key-file=/data/node-key` to the validator command. Canonical bootnode operator setup is documented in [`docs/testnet-deployment.md`](docs/testnet-deployment.md).

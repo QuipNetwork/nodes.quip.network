@@ -12,7 +12,7 @@ If you're an AI agent working on this repo, read this file first. It's the cross
 
 ## Invariants (do not violate)
 
-- **No operator key generation.** Operator mnemonics + libp2p node keys are derived once via `scripts/derive-operator-keys.sh` in `quip-validator`. This repo only *uses* keys mounted at `data/keystore.json` and `data/node-key`.
+- **Do not generate or replace authority operator keys.** Authority mnemonics and libp2p identities are provisioned through the upstream validator procedure. Distinguish those keys from ordinary miner keygen: the v0.3 miner entrypoint creates `data/keystore.json` only when absent. Preserve existing keys and never expose mnemonic text.
 - **No secrets in git.** `data/` content (keystores, mnemonics, node keys, signing.json) is gitignored. The `tests/fixtures/v0.1/qpu/data/config.toml` D-Wave token is `DEV-FIXTURE-FAKE-TOKEN-DO-NOT-USE` — never use a real token in fixtures.
 - **Do not tag v0.2.0** in `quip-validator` from this session. That's a coordinated release step.
 - **No direct pushes to `main`.** Work on `v0.2` (or a feature branch). MR !4 is the v0.2 → main integration MR.
