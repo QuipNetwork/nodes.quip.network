@@ -254,10 +254,13 @@ services:
       # per docs/testnet-deployment.md so their peer id matches the chain spec.
       - --unsafe-force-node-key-generation
     # Healthy means synced to the chain head. Initial sync of the live testnet
-    # replays every block under the archive pruning set above, so retries x
-    # interval has to cover hours, not minutes: docker marks a container
-    # unhealthy for good once retries are exhausted, and the gated services
-    # would never start. start_period keeps those early failures from counting.
+    # replays every block under the archive pruning set above, which can take
+    # hours, while retries x interval is minutes. Once retries are exhausted
+    # docker marks the container unhealthy (a later passing check marks it
+    # healthy again), and because the gated services depend on it with
+    # `required: false`, `docker compose up` warns and starts them anyway,
+    # before the sync finishes. start_period keeps those early failures from
+    # counting.
     healthcheck:
       test: ["CMD", "validator-healthcheck"]
       interval: 30s

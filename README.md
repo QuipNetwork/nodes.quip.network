@@ -79,7 +79,7 @@ docker compose --profile cpu down    # or cuda
 docker compose --profile cpu up -d   # or: make testnet PROFILE=cpu
 ```
 
-`up -d` creates `data/aglais-120-chain-db` and syncs Aglais from genesis. The first start waits for that sync, see [Initial sync](#initial-sync).
+`up -d` creates `data/aglais-120-chain-db` and syncs Aglais from genesis. Check the finite startup gate and progress under [Initial sync](#initial-sync).
 
 The miner keystore at `data/keystore.json` still loads, but the miner image the `BETA` channel selects signs with the H4 suite and derives a different on-chain account from the same seed. The miner funds and registers that new account itself on first start against Aglais, through `faucet_url`. The `ss58` field inside `keystore.json` is stale metadata from the H3 era and is no longer the account the miner uses. Read the live account from the dashboard or from `QuantumPow.Miners`, not from the file.
 
@@ -297,7 +297,7 @@ Also set:
 - `DWAVE_API_TOKEN` — required only for QPU / D-Wave mining. Set `DWAVE_API_SOLVER` too on a real QPU: without it the Ocean SDK picks your account default, which may not be the Advantage2 system the chain topology targets. `DWAVE_API_KEY` is the old name and still maps forward, but nothing reads it directly.
 - `QUIP_VALIDATOR_TAG`, `VALIDATOR_NAME` — see `env.example` for the validator and faucet sections.
 
-Keep `PUID` and `PGID` unset, or set both to `1000`, for the bundled stack. The validator and dashboard honour these variables and recursively chown their data directories on start. The miner does not read them: its `quip` user is fixed at 1000:1000 and it recursively chowns all of `./data`, including the validator’s `aglais-119-chain-db` and the dashboard’s `logs` subdirectories, on every start. Different IDs make the containers change ownership of shared files underneath each other. The dashboard’s separate `./dashboard-data-119` directory is outside the miner mount. On Linux hosts whose user is not uid 1000, editing files under `data/` may require `sudoedit`; changing `PUID` does not make the miner’s files belong to your host user. Do not use zero: the dashboard rejects `PUID=0` or `PGID=0`.
+Keep `PUID` and `PGID` unset, or set both to `1000`, for the bundled stack. The validator and dashboard honour these variables and recursively chown their data directories on start. The miner does not read them: its `quip` user is fixed at 1000:1000 and it recursively chowns all of `./data`, including the validator’s `aglais-120-chain-db` and the dashboard’s `logs` subdirectories, on every start. Different IDs make the containers change ownership of shared files underneath each other. The dashboard’s separate `./dashboard-data-119` directory is outside the miner mount. On Linux hosts whose user is not uid 1000, editing files under `data/` may require `sudoedit`; changing `PUID` does not make the miner’s files belong to your host user. Do not use zero: the dashboard rejects `PUID=0` or `PGID=0`.
 
 > **macOS (Docker Desktop):** leave `PUID`/`PGID` unset; do not copy your host uid/gid into them. On macOS your user's gid is usually 20 (`staff`), which already exists inside the validator image, so the validator exits with `groupmod: GID '20' already exists`. In testing on Docker Desktop for macOS (arm64), files the containers wrote under `./data/` showed as owned by the macOS user, so the 1000 defaults still left them editable. Docker Desktop also could not chown the socket the dashboard leaves at `dashboard-data-119/syslog-ng/control`, so while that socket was left over from an earlier run, the dashboard failed to start with `chown: changing ownership of '/data/syslog-ng/control': Invalid argument`. That included Docker's automatic restart when the dashboard exited on its own, which left it in a restart loop. Remove that file before you start the stack again, or while the dashboard is looping:
 >
@@ -348,10 +348,15 @@ docker compose --profile cuda up -d
 
 #### Initial sync
 
-The first testnet start waits for the validator to sync. `up -d` holds until the
-validator reaches the chain head. On a fresh install this takes hours, because the
-stack runs an archive node and replays every block from genesis. Later starts return
-at once, because the node keeps its database in `data/aglais-120-chain-db`.
+The first testnet start normally waits for the validator to sync. `up -d` waits
+on the validator healthcheck while it is starting. The 24-hour start period is
+finite: after enough later failures Docker marks the validator unhealthy, and
+the optional `required: false` dependency can let the miner start anyway. Check
+actual health and logs rather than treating a successful `up` as proof of a
+completed sync. On a fresh install the sync can take a long time, because the
+stack runs an archive node and replays every block from genesis. Later starts
+reuse the database in `data/aglais-120-chain-db` and only import the blocks
+produced while the node was stopped.
 
 The miner waits on purpose. It reads the chain through the validator and
 gives wrong answers against a node that is still catching up: the
