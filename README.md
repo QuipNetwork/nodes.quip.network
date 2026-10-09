@@ -138,9 +138,9 @@ Review `docker-compose.yml` and `env.example` against your local `.env`:
 - **Removed env vars** — delete these from your `.env` if present (they're no longer consumed by v0.2 and only clutter the file):
   - `QUIP_NODE_URL` — superseded by `QUIP_VALIDATOR_RPC_URLS` (now drives both chain indexing and the miner REST surface; comma-separated list of substrate WS URLs).
   - `QUIP_NODE_TOKEN` — removed; bearer-token access control moved out of the dashboard image into the deployment layer (reverse-proxy auth, network policy).
-- **Repointing for miner-only nodes**: if your `.env` had `QUIP_NODE_URL=https://cpu-1.nodes.quip.network` (or similar single-host), the v0.2 equivalent is `QUIP_VALIDATOR_RPC_URLS` pointing at the same host's substrate WS endpoint (comma-separated if you want failover across multiple validators):
+- **Repointing for miner-only nodes**: if your `.env` had `QUIP_NODE_URL=https://cpu-1.nodes.quip.network` (or similar single-host), the v0.2 equivalent is `QUIP_VALIDATOR_RPC_URLS` pointing at a public full node's substrate WS endpoint, such as the Aglais bootnodes (comma-separated if you want failover across multiple validators):
   ```
-  QUIP_VALIDATOR_RPC_URLS=wss://cpu-1.nodes.quip.network/rpc
+  QUIP_VALIDATOR_RPC_URLS=wss://bootnode-1.aglais.quip.network:20049/rpc,wss://bootnode-2.aglais.quip.network:20049/rpc,wss://bootnode-3.aglais.quip.network:20049/rpc
   ```
 
 ### 3. Convert `data/config.toml`
@@ -281,7 +281,7 @@ Then edit `.env` and set `QUIP_HOSTNAME`:
 | Mode | `QUIP_HOSTNAME` value | What you get |
 |---|---|---|
 | Dev / local | `:20049` (default) | HTTP on `:20049` only, no TLS. |
-| Production | `cpu-1.nodes.quip.network, cpu-1.nodes.quip.network:20049` | Auto-TLS on `:443` + `:20049`, `:80` auto-redirects to `:443`. |
+| Production | `node.example.com, node.example.com:20049` | Auto-TLS on `:443` + `:20049`, `:80` auto-redirects to `:443`. |
 
 The comma-separated production form is required so a single Let's Encrypt cert covers both ports. Port 80 must be reachable from the internet during cert provisioning and every renewal.
 
@@ -390,7 +390,7 @@ The dashboard polls the local validator (`ws://quip-validator:9944`) and the loc
 For miner-only nodes (no colocated validator), point the indexer at a public full node via `QUIP_VALIDATOR_RPC_URLS` in `.env`. The value is comma-separated; the indexer rotates through the list on failure:
 
 ```bash
-QUIP_VALIDATOR_RPC_URLS=wss://cpu-1.nodes.quip.network/rpc
+QUIP_VALIDATOR_RPC_URLS=wss://bootnode-1.aglais.quip.network:20049/rpc,wss://bootnode-2.aglais.quip.network:20049/rpc,wss://bootnode-3.aglais.quip.network:20049/rpc
 ```
 
 The index persists in `dashboard-data-120/dashboard.db`, so it survives container recreations. While the validator is still syncing, the indexer waits and does not index a partial chain.

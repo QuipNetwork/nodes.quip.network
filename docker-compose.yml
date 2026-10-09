@@ -318,7 +318,7 @@ services:
       <<: *runtime-user
       # The backend dials the validator and the miner directly. Miner-only
       # nodes point QUIP_VALIDATOR_RPC_URLS at a remote front door instead
-      # (e.g. wss://bootnode-1.aglais.quip.network/rpc).
+      # (e.g. wss://bootnode-1.aglais.quip.network:20049/rpc).
       QUIP_VALIDATOR_RPC_URLS: ${QUIP_VALIDATOR_RPC_URLS:-ws://quip-validator:9944}
       QUIP_MINER_REST_URL: ${QUIP_MINER_REST_URL:-http://quip-miner:8086}
       QUIP_HOSTNAME: ${QUIP_HOSTNAME:-:20049}
