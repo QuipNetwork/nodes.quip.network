@@ -251,21 +251,20 @@ The v0.1 containers can be re-created from a v0.1 checkout of this repo (`git ch
 
 ## Setup
 
-### 1. Choose a mode and copy the config template
+### 1. Copy the config template
 
 ```bash
-# CPU mining (also the base for QPU/D-Wave — see step 2)
-cp data/config.cpu.toml data/config.toml
-
-# CUDA GPU mining (requires NVIDIA GPU + drivers)
-cp data/config.cuda.toml data/config.toml
+cp config/quip-miner.toml data/config.toml
 ```
+
+`config/quip-miner.toml` is the v0.3 miner template. If `data/config.toml` is missing, the miner seeds it from this same file on first start, so you can also skip this step and edit the seeded file afterwards.
 
 ### 2. Configure the node
 
 Edit `data/config.toml`:
-- Adjust `node_name` for telemetry display
-- For QPU (D-Wave): uncomment the `[qpu]` and `[dwave]` sections at the bottom of `config.cpu.toml`. Solver and budget are pre-set for Advantage2.
+- Uncomment `node_name` and set it for telemetry display
+- For CUDA GPU mining (requires NVIDIA GPU + drivers): uncomment the `[cuda.0]` section, and comment out `[cpu]` unless you also want to mine on the CPU.
+- For QPU (D-Wave): uncomment the `[dwave]` section and set `DWAVE_API_TOKEN` in step 3. Its budget keys are documented in the template.
 
 `[miner].validators` defaults to `ws://quip-validator:9944` — the bundled local validator. Leave it alone; it peers with the canonical testnet bootnodes via libp2p (see the chain spec's `bootNodes`).
 
@@ -310,7 +309,7 @@ Two primary profiles are available. Plain `docker compose ...` always boots the 
 
 | Profile | Includes | Notes |
 |---|---|---|
-| `cpu` | miner (CPU), local validator, dashboard | Default. Uncomment `[qpu]` + `[dwave]` in `config.toml` for D-Wave. |
+| `cpu` | miner (CPU), local validator, dashboard | Default. Uncomment `[dwave]` in `data/config.toml` for D-Wave. |
 | `cuda` | miner (CUDA), local validator, dashboard | Requires NVIDIA GPU + Docker GPU runtime. |
 
 Every node bundles its own substrate validator — there's no separate validator-only or miner-only profile.
@@ -598,9 +597,9 @@ Changing `QUIP_LOG_MAX_BYTES` or `QUIP_LOG_KEEP` requires a container recreate, 
 |------|---------|
 | `docker-compose.yml` | Validator + miner + faucet + dashboard services |
 | `config/config.example.toml` | Canonical v0.3 config example, documented key by key (reference only, not mounted) |
-| `data/config.toml` | Active node configuration (copied from a template) |
-| `data/config.cpu.toml` | CPU mode template (base for QPU/D-Wave; uncomment `[qpu]` + `[dwave]`) |
-| `data/config.cuda.toml` | CUDA GPU mode template |
+| `data/config.toml` | Active node configuration (copied or seeded from `config/quip-miner.toml`) |
+| `data/config.cpu.toml` | Legacy CPU mode template in the old `[global]` schema; the v0.3 miner rejects it (no `[miner]` section) |
+| `data/config.cuda.toml` | Legacy CUDA GPU mode template in the old `[global]` schema; the v0.3 miner rejects it (no `[miner]` section) |
 | `chain-specs/aglais-network.json` | Aglais (Quip test network) chain spec (committed; mirrored from quip-validator) |
 | `chain-specs/aglais-network.json.sha256` | SHA-256 checksum for the Aglais spec |
 | `data/aglais-120-chain-db/` | Validator base path (keystore, db, libp2p key; gitignored) |

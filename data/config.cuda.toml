@@ -1,3 +1,6 @@
+# LEGACY v0.1 EXAMPLE — not a valid v0.3 startup config.
+# Copy config/quip-miner.toml for new deployments. The contents and comments
+# below describe the retired stack and are retained for migration reference.
 # Quip Network Node - CUDA GPU Mode Configuration
 # See quip-node.cuda.toml in quip-miner for all options.
 
