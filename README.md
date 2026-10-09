@@ -399,7 +399,7 @@ The opt-in `docker-compose.localdev.yml` swaps the validator command to `--chain
 
 **Monitor your node at [http://localhost:20049/](http://localhost:20049/)** — or `https://<QUIP_HOSTNAME>/` (and `:20049`) when running on a remote machine with TLS.
 
-`cron.sh` detects which profiles are running (based on which `quip-*` containers exist) and preserves them on auto-update.
+`cron.sh` detects running testnet containers (`quip-cpu` or `quip-cuda`, plus optional `quip-faucet`) and preserves those profiles. It deliberately ignores `-localdev` containers; run only one miner profile per stack.
 
 ### TLS
 
@@ -549,7 +549,7 @@ curl -fsSL https://<QUIP_HOSTNAME>/api/faucet/health
 
 ### 6. Auto-updates (recommended)
 
-Install an hourly cron job that checks for new images and recreates containers only when digests change:
+On Linux with Bash 4+ and cron, install an hourly job that checks for new images and recreates containers only when digests change:
 
 ```bash
 ./cron.sh --install    # install the hourly cron job
@@ -558,6 +558,8 @@ Install an hourly cron job that checks for new images and recreates containers o
 ```
 
 `pull_policy: always` on every image ensures the registry is checked each time. If an image hasn't changed, `up -d` is a no-op — no restart, no downtime. Logs are written to `data/update.log`.
+
+The cron entry appends to `data/update.log`, so the user who installs it must be able to write there. If cron cannot open the file, the update check does not run; depending on its configuration, cron may mail the error to the local mailbox. The miner re-owns `data/` to uid 1000 on every start (see [step 3](#3-configure-credentials)), so on a host where your uid is not 1000, install the job as a user who can always write there and can run `docker compose` for this stack, such as root on a Linux host (`sudo ./cron.sh --install`).
 
 ## Updating Configuration
 
