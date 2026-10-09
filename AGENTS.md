@@ -33,7 +33,7 @@ If you're an AI agent working on this repo, read this file first. It's the cross
 | `chain-specs/aglais-network.json.sha256` | SHA-256 checksum sidecar — always update alongside the spec. |
 | `data/config.toml` | Gitignored operator configuration, seeded from `config/quip-miner.toml` on first start. |
 | `data/config.cpu.toml`, `data/config.cuda.toml` | Legacy v0.1 `[global]` examples, not valid v0.3 startup configs. New operators copy `config/quip-miner.toml`; enable the desired backend there. |
-| `scripts/upgrade-config.py` | v0.1 → v0.2 config converter. Stdlib-only Python 3.11+. Migrates both `data/config.toml` and the sibling `.env`. |
+| `scripts/upgrade-config.py` | Stdlib-only Python 3.11+ v0.1/v0.2→v0.3 converter. Native mode can access the sibling `.env`; the Docker wrapper mounts only `data/`. See README for schema-specific migration and funding-opt-out ordering. |
 | `scripts/newest-tags.py` | Resolves the newest published tag per quip image from the GitLab registry, newest by publish time. Two anonymous GraphQL requests, stdlib-only Python 3.11+. Takes the output path as its argument, so `make localdev` calls it as `newest-tags.py data/localdev.tags.env` rather than redirecting — the script reads the previous run's tags and reuses them when the registry does not answer. Echoes back any `QUIP_*_TAG` already pinned in `.env` or the environment. |
 | `scripts/wait-qblock.py` | `make localdev-check`, the last step of `make localdev`. Polls `QuantumPow.QBlockCount` through Caddy's `/rpc` and fails unless the dev chain mines a qblock within `QBLOCK_TIMEOUT` seconds (default 600). One qblock proves seeding, faucet funding, miner registration and a family proof all worked. Stdlib-only Python 3.11+. |
 | `scripts/sysctl-tune.sh` | Host kernel tuning (BBR + fq + no slow-start-after-idle). |
@@ -108,7 +108,7 @@ A stale chain spec presents as: validator's libp2p connects fine, but `system_he
 ```
 make testnet     →  (PROFILE=cuda: start host MPS daemon) docker compose --profile cpu up -d   (live testnet)
 make localdev    →  docker compose -p quip-localdev -f docker-compose.yml -f docker-compose.localdev.yml --profile cpu up -d   (dev chain, own namespace)
-make updateconfig → python3 scripts/upgrade-config.py data                          (v0.1 → v0.2)
+make updateconfig → python3 scripts/upgrade-config.py data                          (v0.1/v0.2 → v0.3; review required)
 make down        →  tear down BOTH projects (testnet default + quip-localdev)
 make clean       →  down + wipe chain + drop aglais-pgdata + quip-localdev-pgdata volumes + wipe dashboard-data-120 + dashboard-data-localdev   (destructive)
 ```
@@ -198,7 +198,7 @@ Every key that was "miner-as-peer" (P2P, TLS at the miner, gossip, TOFU pinning)
 
 `.env` is compose's interpolation source only — there is no blanket `env_file:` anywhere in `docker-compose.yml`, so a variable reaches a container only when an `environment:` entry wires it through. `SUBSTRATE_BOOTNODES` was dropped entirely (compose can't split one env var into multiple `--bootnodes` argv tokens; use a `docker-compose.override.yml`).
 
-The converter (`scripts/upgrade-config.py`) migrates `.env` alongside `data/config.toml`: backs up to `.env.v0.1_backup`, strips `QUIP_NODE_URL`/`QUIP_NODE_TOKEN` (commented or uncommented), appends a commented `QUIP_VALIDATOR_RPC_URLS` placeholder.
+On the native v0.1 path, the converter (`scripts/upgrade-config.py`) migrates `.env` alongside `data/config.toml`: backs up to `.env.v0.1_backup`, strips `QUIP_NODE_URL`/`QUIP_NODE_TOKEN` (commented or uncommented), appends a commented `QUIP_VALIDATOR_RPC_URLS` placeholder. The existing-`[miner]` backfill has a separate env cleanup path. The Docker wrapper cannot read or migrate `.env`; see README.
 
 ## Compose topology
 

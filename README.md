@@ -153,7 +153,7 @@ Review `docker-compose.yml` and `env.example` against your local `.env`:
 >
 > Skip if your `data/` is already owned by your shell user (e.g., you've been running v0.1 with `PUID=$(id -u)`).
 
-Pick one (both produce identical output):
+Choose a converter based on the configuration you need to migrate. The native and Docker paths are not equivalent:
 
 ```bash
 # Native — needs Python 3.11+ on the host
@@ -178,12 +178,15 @@ Defaults to `./data`; override with `DATA=/path/to/data`. The converter:
 - defaults `signer_key = "/data/keystore.json"` — the entrypoint auto-generates the hybrid keystore on first start
 - warns loudly about dropped `[global].port` / `[global].listen` (semantics flipped from QUIC peer to telemetry REST — the v0.2 loader would silently alias these, but that risks exposing the REST API on what used to be the peer port)
 
-Already on the `[miner]` schema? Run it anyway. On such a config the converter backfills the keys that used to arrive through the now-removed `QUIP_*` env vars (`validators`, `faucet_url`), harvesting any uncommented values from your `.env` before stripping those dead lines. It then applies the v0.2 to v0.3 migration in the same pass: the rest keys move into `[dashboard]`, `[cpu].binary` is filled in, and a `faucet_url` still naming the retired testnet is repointed at Aglais. Backups are `data/config.toml.pre-backfill.bak` and `.env.pre-config-driven_backup`.
+**Review the result before starting the stack.** The converter preserves legacy backend tables, but preservation does not make them valid v0.3 backends. In particular, replace `[gpu]` with the desired `[cuda.N]` sections; see the reference’s [removed-key notes](config/config.example.toml). Verify the backend before restart.
 
-[`config/config.example.toml`](config/config.example.toml) documents every key the converter writes.
-- migrates `.env` alongside (sibling of `data/`): backs up the current file to `.env.v0.1_backup`, drops stale `QUIP_NODE_URL` / `QUIP_NODE_TOKEN` lines (commented or uncommented), and appends a commented `QUIP_VALIDATOR_RPC_URLS` placeholder. Use `--no-env-file` (or `make updateconfig DATA=data` with the env override unset) to skip the `.env` step.
+For an existing **`[miner]` config**, the native converter can harvest `QUIP_VALIDATORS` and `QUIP_FAUCET_URL` from the sibling `.env` before removing those obsolete lines. Both paths backfill missing values, move REST settings into `[dashboard]`, add a missing CPU `binary`, and repoint the retired faucet. The TOML backup is `data/config.toml.pre-backfill.bak`; native env cleanup uses `.env.pre-config-driven_backup`.
 
-Idempotent: re-running on an already-converted dir exits with "nothing to do".
+**The Docker fallback cannot see `.env`.** For an existing `[miner]` config, copy any custom validators/faucet settings into the TOML before using it. It neither harvests those values nor migrates `.env`, because only `data/` is mounted. For a **v0.1 `[global]` config**, preserve your custom settings separately, convert first, then put them in the generated `[miner]` table before startup. Do not add a second `[miner]` table to a `[global]` file: the converter rejects that ambiguous schema. The v0.1 path uses defaults rather than harvesting the old miner env values.
+
+On the native v0.1 path, `.env` migration backs up to `.env.v0.1_backup`, removes `QUIP_NODE_URL`/`QUIP_NODE_TOKEN`, and adds a commented `QUIP_VALIDATOR_RPC_URLS` placeholder. The Docker path requires that cleanup by hand. The script’s `--no-env-file` option skips both reading and migrating `.env`; `--env-file PATH` chooses a different file.
+
+[`config/config.example.toml`](config/config.example.toml) documents the current schema. Migration is not a guarantee that every legacy backend option remains supported.
 
 ### 4. Decide on the ACME challenge type
 

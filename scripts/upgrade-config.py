@@ -20,7 +20,7 @@ it still names the retired testnet faucet.
 
 Stdlib-only (Python 3.11+ tomllib for read, hand-rolled writer for emit)
 so this runs anywhere the operator already has python3 — and on Python
-3.10 hosts via `make upgrade-config-docker`.
+3.10 hosts via `make updateconfig-docker`.
 
 Behavior:
   - Detects v0.1 by presence of [global], v0.2/v0.3 by [miner]. Refuses to

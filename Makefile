@@ -47,11 +47,11 @@ help:
 	@echo "                          registered miner, dashboard)"
 	@echo "  make localdev-check    Wait for the dev chain's first qblock (fails after"
 	@echo "                         QBLOCK_TIMEOUT=$(QBLOCK_TIMEOUT) s); localdev runs it last"
-	@echo "  make updateconfig      Convert a v0.1 data/config.toml to the v0.2 [miner]"
-	@echo "                         schema (backs up originals to data/.v0.1_backup/)."
+	@echo "  make updateconfig      Migrate v0.1/v0.2 config toward v0.3; review before boot."
+	@echo "                         Backs up originals; reads the sibling .env if present."
 	@echo "                         Override the dir with DATA=/path/to/data."
-	@echo "  make updateconfig-docker  Same as above but inside python:3.12-alpine"
-	@echo "                            (use when the host has Python < 3.11)."
+	@echo "  make updateconfig-docker  Python fallback; cannot read or migrate .env."
+	@echo "                            Preserve custom validators/faucet in TOML (see README)."
 	@echo "  make pull              Pull images for PROFILE"
 	@echo "  make down              Tear down both profile sets"
 	@echo "  make logs              Tail merged stack log (data/logs/quip-node.log)"
@@ -174,6 +174,7 @@ updateconfig:
 # Docker fallback for hosts on Python < 3.11 (e.g. Ubuntu 22.04, which ships
 # 3.10 and so doesn't have stdlib `tomllib`). python:3.12-alpine is ~20MB
 # and ships tomllib — no pip install needed because the script is stdlib-only.
+# Only data/ is mounted: sibling .env values are neither harvested nor migrated.
 updateconfig-docker:
 	@test -d "$(DATA)" || { echo "error: $(DATA) is not a directory. Override with DATA=path/to/data."; exit 1; }
 	docker run --rm \
