@@ -186,7 +186,8 @@ services:
   # local validator. TLS is best-effort: with a real QUIP_HOSTNAME + reachable
   # port 80 (or DNS-01 creds), Caddy fronts the RPC at wss://<host>/rpc. With
   # the dev default (QUIP_HOSTNAME=:20049) the validator still runs but is only
-  # reachable on the compose network and via http://localhost:20049/rpc.
+  # reachable on the compose network and via HTTP on host port 20049.
+  # The published port is not loopback-only: firewall it for private use.
   # Inbound 30333/tcp and 30333/udp must be reachable from the public internet
   # for libp2p peering.
   quip-validator:

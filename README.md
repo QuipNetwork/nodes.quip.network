@@ -328,6 +328,16 @@ Two primary profiles are available. Plain `docker compose ...` always boots the 
 
 Every node bundles its own substrate validator — there's no separate validator-only or miner-only profile.
 
+The stack uses fixed container names (`quip-validator`, `quip-cpu`, `quip-dashboard`, …), the same ones a Quip Node Manager node uses, and publishes host ports `20049`, `30333`, `80` and `443` even in dev mode. Run one stack per host: stop any Node Manager node first. In dev mode (`QUIP_HOSTNAME=:20049`) the stack does not need ports 80 and 443, so if something else on the host holds them, drop them in a `docker-compose.override.yml` (`!override` needs Docker Compose 2.24.4 or later):
+
+```yaml
+services:
+  dashboard:
+    ports: !override
+      - "20049:20049"
+      - "127.0.0.1:${QUIP_LOG_PORT:-5514}:5514/udp"
+```
+
 ```bash
 # CPU miner + local validator (testnet)
 docker compose --profile cpu up -d
