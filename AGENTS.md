@@ -116,7 +116,7 @@ make clean       →  down + wipe chain + drop aglais-pgdata + quip-localdev-pgd
 The flow on a clean `make testnet` boot:
 
 1. `quip-validator` starts → joins Aglais via the three bootnodes embedded in `chain-specs/aglais-network.json`.
-2. `cpu` (or `cuda`) miner starts → self-bootstraps on startup: funds its account via `https://faucet.aglais.quip.network` and registers it in `QuantumPow.Miners` (retrying until the validator has synced), then mines against `DefaultTopology = advantage2_system1`.
+2. `cpu` (or `cuda`) miner starts → self-bootstraps on startup: funds its account via `https://faucet.aglais.quip.network` and registers it in `QuantumPow.Miners` (retrying until the validator has synced), then mines against the chain’s currently mineable topology. Do not infer the live topology hash from a preset name.
 3. `dashboard` comes up alongside.
 
 ---

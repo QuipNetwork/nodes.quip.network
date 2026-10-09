@@ -60,7 +60,7 @@ trash data/aglais-chain-db dashboard-data   # or: rm -rf data/aglais-chain-db da
 
 ## Upgrading to Aglais
 
-Aglais is the Quip test network, in the way Sepolia is the Ethereum test network. Its token is `AGLS`. It replaced the previous testnet, which is retired. This section moves a node from that testnet to Aglais. This repo joins Aglais by default.
+Aglais is the Quip test network, in the way Sepolia is the Ethereum test network. Its token is `AGLS`. It replaced the previous testnet, which is retired. This section moves a node from that testnet to Aglais. This repo joins Aglais by default. Runtime upgrades happen on chain: query a synced node with `state_getRuntimeVersion` rather than inferring the runtime from an image tag.
 
 What changed on the host:
 
@@ -442,7 +442,7 @@ The compose stack joins **Aglais** by default. Aglais is the Quip test network, 
 | Chain id | `quip_testnet` |
 | Chain type | `Live` |
 | Genesis | `0xc7145a3f75f272fd19d27cf4466567f6fd893b87098d6b604078d467590b0e54` |
-| Runtime | spec `119`, transaction version `7` |
+| Runtime | spec `120`, transaction version `7` (read the current value with `state_getRuntimeVersion`) |
 | Token | `AGLS` (12 decimals, ss58Format=42) |
 | Protocol id | `agls-network` |
 | Bootnodes (embedded in spec) | `/dns4/bootnode-{1,2,3}.aglais.quip.network/tcp/30333/p2p/12D3KooW…` |
