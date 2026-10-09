@@ -68,7 +68,7 @@ require-env:
 	@test -f .env || { \
 	    echo "error: .env not found. Create it with:"; \
 	    echo "    cp env.example .env"; \
-	    echo "    printf 'PUID=%s\\nPGID=%s\\n' \"\$$(id -u)\" \"\$$(id -g)\" >> .env"; \
+	    echo "    # Keep PUID/PGID unset (1000:1000) for the bundled stack."; \
 	    exit 1; \
 	}
 

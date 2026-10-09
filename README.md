@@ -145,7 +145,7 @@ Review `docker-compose.yml` and `env.example` against your local `.env`:
 
 ### 3. Convert `data/config.toml`
 
-> ⚠️ **First, make sure your shell user can move every file in `data/`.** The converter moves the v0.1 contents into `data/.v0.1_backup/` and will fail with a `PermissionError` if any file is owned by a different user (commonly the case if your v0.1 node ran the container as root). Run this once before the converter:
+> ⚠️ **For a stopped v0.1 migration only, make sure your shell user can move every file in `data/`.** The converter moves the v0.1 contents into `data/.v0.1_backup/` and will fail with a `PermissionError` if your user cannot move an entry there (commonly the case if your v0.1 node ran the container as root). Run this once before the converter:
 >
 > ```bash
 > sudo chown -R "$(id -u):$(id -g)" data/
@@ -273,7 +273,7 @@ Edit `data/config.toml`:
 
 ```bash
 cp env.example .env
-printf 'PUID=%s\nPGID=%s\n' "$(id -u)" "$(id -g)" >> .env
+# Leave PUID/PGID unset: the bundled stack defaults to 1000:1000.
 ```
 
 Then edit `.env` and set `QUIP_HOSTNAME`:
@@ -290,7 +290,7 @@ Also set:
 - `DWAVE_API_TOKEN` — required only for QPU / D-Wave mining. Set `DWAVE_API_SOLVER` too on a real QPU: without it the Ocean SDK picks your account default, which may not be the Advantage2 system the chain topology targets. `DWAVE_API_KEY` is the old name and still maps forward, but nothing reads it directly.
 - `QUIP_VALIDATOR_TAG`, `VALIDATOR_NAME` — see `env.example` for the validator and faucet sections.
 
-The `printf` line seeds `.env` with your host's uid/gid so files under `./data/` stay editable without `sudo`. Since quip-miner v0.1.7 the node runs as a non-root `quip` user and chowns `/data` to match `PUID`/`PGID` on start (default 1000). Run the `printf` line as the non-root user who owns the checkout: a root shell writes `PUID=0`, and the dashboard image refuses that value and exits.
+Keep `PUID` and `PGID` unset, or set both to `1000`, for the bundled stack. The validator and dashboard honour these variables and recursively chown their data directories on start. The miner does not read them: its `quip` user is fixed at 1000:1000 and it recursively chowns all of `./data`, including the validator’s `aglais-119-chain-db` and the dashboard’s `logs` subdirectories, on every start. Different IDs make the containers change ownership of shared files underneath each other. The dashboard’s separate `./dashboard-data-119` directory is outside the miner mount. On Linux hosts whose user is not uid 1000, editing files under `data/` may require `sudoedit`; changing `PUID` does not make the miner’s files belong to your host user. Do not use zero: the dashboard rejects `PUID=0` or `PGID=0`.
 
 > **Note:** `.env` is docker compose's interpolation source, not a blanket container env file. A variable only reaches a container when `docker-compose.yml` explicitly wires it through an `environment:` entry — custom variables you add to `.env` are invisible to containers unless you also wire them via a `docker-compose.override.yml`.
 

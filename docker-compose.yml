@@ -4,8 +4,9 @@
 # keeps each service's env contract explicit and stops secrets like
 # DWAVE_API_TOKEN from leaking into every container.
 
-# Runtime uid/gid mapping, shared by every image that does the
-# root-entrypoint -> chown /data -> gosu privilege-drop dance.
+# Runtime uid/gid mapping honoured by the validator and dashboard.
+# The v0.3 miner ignores it and owns ./data as 1000:1000; keep these defaults
+# for the bundled stack, whose validator database and logs share that tree.
 x-runtime-user: &runtime-user
   PUID: ${PUID:-1000}
   PGID: ${PGID:-1000}
@@ -38,7 +39,8 @@ services:
   # connects to the chain and launches the miners declared in
   # /data/config.toml, which the image seeds from its own /app/config.toml on
   # first run. There are no QUIP_* config env vars. The environment block
-  # carries only host concerns (PUID/PGID) plus the D-Wave credential.
+  # carries D-Wave settings and legacy PUID/PGID passthrough; the miner
+  # entrypoint ignores PUID/PGID and runs as quip (1000:1000).
   cpu:
     image: registry.gitlab.com/quip.network/quip-solver/v0.3/quip-solver:${QUIP_MINER_TAG:-${CHANNEL:-beta}}
     pull_policy: always
