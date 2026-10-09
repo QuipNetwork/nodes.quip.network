@@ -175,7 +175,7 @@ Defaults to `./data`; override with `DATA=/path/to/data`. The converter:
 - warns when the config names no mining backend at all. v0.3 refuses to start without one of `[cpu]`, `[cuda.N]`, `[metal]`, `[dwave]`/`[qpu]`, and the converter reports this rather than choosing your hardware for you
 - defaults `validators = ["ws://quip-validator:9944", "ws://127.0.0.1:9944"]` — the bundled local validator, then a host-network fallback. These match the coordinator's own built-in default. The first entry peers with the Aglais bootnodes via libp2p on `:30333`, so the pair is correct out of the box and does not need editing
 - sets `faucet_url = "https://faucet.aglais.quip.network"` so the miner's first-boot self-bootstrap (register + fund) works
-- defaults `signer_key = "/data/keystore.json"` — the entrypoint auto-generates the hybrid keystore on first start
+- defaults `signer_key = "/data/keystore.json"` — the entrypoint auto-generates the hybrid keystore on first start if `data/keystore.json` does not exist, and reuses an existing one
 - warns loudly about dropped `[global].port` / `[global].listen` (semantics flipped from QUIC peer to telemetry REST — the v0.2 loader would silently alias these, but that risks exposing the REST API on what used to be the peer port)
 
 **Review the result before starting the stack.** The converter preserves legacy backend tables, but preservation does not make them valid v0.3 backends. In particular, replace `[gpu]` with the desired `[cuda.N]` sections; see the reference’s [removed-key notes](config/config.example.toml). Verify the backend before restart.
@@ -212,7 +212,7 @@ docker compose --profile cuda up -d
 docker compose --profile cpu --profile faucet up -d
 ```
 
-Both `cpu` and `cuda` profiles bundle a local substrate validator by default — there's no separate validator profile anymore. The first start pulls the latest images (`quip-solver`, `quip-solver-cuda`, `quip-network-node`, `quip-faucet`, and the dashboard) and auto-generates `data/keystore.json` for the miner. The miner self-bootstraps on startup: it funds the new account via the Aglais faucet (`https://faucet.aglais.quip.network`, set as `faucet_url` in the seeded `data/config.toml`) and registers it in the chain's `QuantumPow.Miners` map before it starts producing proofs. Comment out `faucet_url` in `data/config.toml` (and restart) to opt out of faucet-funding if you've pre-funded the account yourself.
+Both `cpu` and `cuda` profiles bundle a local substrate validator by default — there's no separate validator profile anymore. The first start pulls the latest images (`quip-solver`, `quip-solver-cuda`, `quip-network-node`, `quip-faucet`, and the dashboard) and auto-generates `data/keystore.json` for the miner if it does not exist yet. The miner self-bootstraps on startup: it funds the new account via the Aglais faucet (`https://faucet.aglais.quip.network`, set as `faucet_url` in the seeded `data/config.toml`) and registers it in the chain's `QuantumPow.Miners` map before it starts producing proofs. Comment out `faucet_url` in `data/config.toml` (and restart) to opt out of faucet-funding if you've pre-funded the account yourself.
 
 Check it came up cleanly:
 

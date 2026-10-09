@@ -52,10 +52,13 @@ faucet_url = "https://faucet.aglais.quip.network"
 # max_submit_attempts = 5
 
 # H4 hybrid sr25519 + FN-DSA-512 signer. The entrypoint generates a keystore at
-# exactly this path on first run when the file is missing, so a bare
-# `docker run` produces a miner whose proofs verify. Mount your own keystore
-# over /data/keystore.json to bring an existing key. BACK IT UP — the chain
-# key lives here. A value the coordinator cannot read only warns.
+# /data/keystore.json (or at $QUIP_SIGNER_KEY if the container has it set;
+# docker-compose.yml does not pass it through) on first run when that file is
+# missing, so a bare `docker run` produces a miner whose proofs verify. The
+# entrypoint does not read signer_key, so keep the two paths the same. Mount
+# your own keystore over /data/keystore.json to bring an existing key. BACK IT
+# UP — the chain key lives here. A value the coordinator cannot read only
+# warns.
 signer_key = "/data/keystore.json"
 
 # Host a peer uses to reach this node from outside the host. Required.
