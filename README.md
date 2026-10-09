@@ -291,6 +291,12 @@ Also set:
 
 Keep `PUID` and `PGID` unset, or set both to `1000`, for the bundled stack. The validator and dashboard honour these variables and recursively chown their data directories on start. The miner does not read them: its `quip` user is fixed at 1000:1000 and it recursively chowns all of `./data`, including the validator’s `aglais-119-chain-db` and the dashboard’s `logs` subdirectories, on every start. Different IDs make the containers change ownership of shared files underneath each other. The dashboard’s separate `./dashboard-data-119` directory is outside the miner mount. On Linux hosts whose user is not uid 1000, editing files under `data/` may require `sudoedit`; changing `PUID` does not make the miner’s files belong to your host user. Do not use zero: the dashboard rejects `PUID=0` or `PGID=0`.
 
+> **macOS (Docker Desktop):** leave `PUID`/`PGID` unset; do not copy your host uid/gid into them. On macOS your user's gid is usually 20 (`staff`), which already exists inside the validator image, so the validator exits with `groupmod: GID '20' already exists`. In testing on Docker Desktop for macOS (arm64), files the containers wrote under `./data/` showed as owned by the macOS user, so the 1000 defaults still left them editable. Docker Desktop also could not chown the socket the dashboard leaves at `dashboard-data-119/syslog-ng/control`, so while that socket was left over from an earlier run, the dashboard failed to start with `chown: changing ownership of '/data/syslog-ng/control': Invalid argument`. That included Docker's automatic restart when the dashboard exited on its own, which left it in a restart loop. Remove that file before you start the stack again, or while the dashboard is looping:
+>
+> ```bash
+> rm -f dashboard-data-119/syslog-ng/control
+> ```
+
 > **Note:** `.env` is docker compose's interpolation source, not a blanket container env file. A variable only reaches a container when `docker-compose.yml` explicitly wires it through an `environment:` entry — custom variables you add to `.env` are invisible to containers unless you also wire them via a `docker-compose.override.yml`.
 
 ### 4. (Recommended) Tune the host kernel
