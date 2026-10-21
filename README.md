@@ -477,6 +477,16 @@ docker run --rm --network none --platform linux/amd64 -v "$PWD/chain-specs:/spec
 
 Do not hand-edit `chain-specs/aglais-network.json`.
 
+To check that a running node is on the same chain as the live network, compare the genesis hash it reports with the Aglais genesis above:
+
+```bash
+curl -s -X POST http://localhost:20049/rpc -H 'content-type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"chain_getBlockHash","params":[0]}'
+# {"jsonrpc":"2.0","id":1,"result":"0xc7145a3f75f272fd19d27cf4466567f6fd893b87098d6b604078d467590b0e54"}
+```
+
+Use `https://<your-hostname>/rpc` on a TLS node. The validator also logs `Initializing Genesis block/state (… header-hash: 0xc714…0e54)` on its first start. The offline boot above checks the committed file; the genesis check confirms which chain a running node has joined.
+
 #### Authorities
 
 Genesis authorities, sudo, and the full set-keys procedure live in [`quip-validator/docs/genesis-quip-testnet.md`](https://gitlab.com/quip.network/quip-validator/-/blob/main/docs/genesis-quip-testnet.md). Operator key handling is documented in [`quip-validator/docs/testnet-keys.md`](https://gitlab.com/quip.network/quip-validator/-/blob/main/docs/testnet-keys.md).
