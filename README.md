@@ -184,7 +184,7 @@ Defaults to `./data`; override with `DATA=/path/to/data`. The converter:
 - defaults `signer_key = "/data/keystore.json"` — the entrypoint auto-generates the hybrid keystore on first start if `data/keystore.json` does not exist, and reuses an existing one
 - warns loudly about dropped `[global].port` / `[global].listen` (semantics flipped from QUIC peer to telemetry REST — the v0.2 loader would silently alias these, but that risks exposing the REST API on what used to be the peer port)
 
-**Review the result before starting the stack.** The converter preserves legacy backend tables, but preservation does not make them valid v0.3 backends. In particular, replace `[gpu]` with the desired `[cuda.N]` sections; see the reference’s [removed-key notes](config/config.example.toml). The converter does not add missing `[miner].public_host` or `public_port`: set your reachable host and `public_port = 20049` (or your actual external port) by hand. Verify the backend before restart.
+**Review the result before starting the stack.** The converter preserves legacy backend tables, but preservation does not make them valid v0.3 backends. In particular, replace `[gpu]` with the desired `[cuda.N]` sections; see the reference’s [removed-key notes](config/config.example.toml). The converter also copies `[dwave]` as it is: if it still has the daily-pool budget keys (`daily_budget`, `min_block_budget`, `budget_cap`, `initial_budget`), which quip-solver v0.3.5 replaced, replace them with the monthly `budget` and `budget_reset_day`. The converter does not add missing `[miner].public_host` or `public_port`: set your reachable host and `public_port = 20049` (or your actual external port) by hand. Verify the backend before restart.
 
 For an existing **`[miner]` config**, the native converter can harvest `QUIP_VALIDATORS` and `QUIP_FAUCET_URL` from the sibling `.env` before removing those obsolete lines. Both paths backfill missing values, move REST settings into `[dashboard]`, add a missing CPU `binary`, and repoint the retired faucet. The TOML backup is `data/config.toml.pre-backfill.bak`; native env cleanup uses `.env.pre-config-driven_backup`.
 
@@ -279,7 +279,7 @@ Edit `data/config.toml`:
 - Uncomment `node_name` and set it for telemetry display.
 - Replace `[miner].public_host = "203.0.113.10"` with your reachable public IP or hostname, and set `public_port` to your externally exposed HTTP(S) front-door port (normally `20049` for this stack). These required keys are already present in the template, so leaving the example values does not fail parsing, but it advertises the wrong endpoint. Compose does not publish the template’s port `20050`.
 - For CUDA GPU mining (requires NVIDIA GPU + drivers): uncomment the `[cuda.0]` section, and comment out `[cpu]` unless you also want to mine on the CPU.
-- For QPU (D-Wave): uncomment the `[dwave]` section and set `DWAVE_API_TOKEN` in step 3. Its budget keys are documented in the template.
+- For QPU (D-Wave): uncomment the `[dwave]` section, set `budget` to your monthly Leap allotment and `budget_reset_day` to your billing reset day, and set `DWAVE_API_TOKEN` in step 3. The template documents both keys.
 
 `[miner].validators` defaults to `ws://quip-validator:9944` — the bundled local validator. Leave it alone; it peers with the canonical testnet bootnodes via libp2p (see the chain spec's `bootNodes`).
 
