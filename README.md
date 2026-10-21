@@ -73,11 +73,15 @@ What changed on the host:
 Steps:
 
 ```bash
-git pull
-make updateconfig                    # rewrites faucet_url to the Aglais faucet
-docker compose --profile cpu down    # or cuda
-docker compose --profile cpu up -d   # or: make testnet PROFILE=cpu
+git pull --ff-only
+docker compose --profile cpu down    # or cuda; stop before migrating
+# Back up data/, the dashboard data directory, .env and TLS volumes first.
+make updateconfig                    # native Python 3.11+, needs write access
+# Review public_host/public_port, backend and faucet settings before restart.
+docker compose --profile cpu up -d --remove-orphans
 ```
+
+The converter does not add missing `[miner].public_host` or `public_port`. Set a reachable host and `public_port = 20049` (or your actual externally exposed port) before restarting. If the fixed-1000 container ownership prevents a native conversion, use a suitably privileged Python 3.11+ invocation or the [Docker fallback](#3-convert-dataconfigtoml), preserving custom `.env` values as described there. Do not re-own a running validator database.
 
 `up -d` creates `data/aglais-120-chain-db` and syncs Aglais from genesis. Check the finite startup gate and progress under [Initial sync](#initial-sync).
 
@@ -180,7 +184,7 @@ Defaults to `./data`; override with `DATA=/path/to/data`. The converter:
 - defaults `signer_key = "/data/keystore.json"` — the entrypoint auto-generates the hybrid keystore on first start if `data/keystore.json` does not exist, and reuses an existing one
 - warns loudly about dropped `[global].port` / `[global].listen` (semantics flipped from QUIC peer to telemetry REST — the v0.2 loader would silently alias these, but that risks exposing the REST API on what used to be the peer port)
 
-**Review the result before starting the stack.** The converter preserves legacy backend tables, but preservation does not make them valid v0.3 backends. In particular, replace `[gpu]` with the desired `[cuda.N]` sections; see the reference’s [removed-key notes](config/config.example.toml). Verify the backend before restart.
+**Review the result before starting the stack.** The converter preserves legacy backend tables, but preservation does not make them valid v0.3 backends. In particular, replace `[gpu]` with the desired `[cuda.N]` sections; see the reference’s [removed-key notes](config/config.example.toml). The converter does not add missing `[miner].public_host` or `public_port`: set your reachable host and `public_port = 20049` (or your actual external port) by hand. Verify the backend before restart.
 
 For an existing **`[miner]` config**, the native converter can harvest `QUIP_VALIDATORS` and `QUIP_FAUCET_URL` from the sibling `.env` before removing those obsolete lines. Both paths backfill missing values, move REST settings into `[dashboard]`, add a missing CPU `binary`, and repoint the retired faucet. The TOML backup is `data/config.toml.pre-backfill.bak`; native env cleanup uses `.env.pre-config-driven_backup`.
 
@@ -267,12 +271,13 @@ The v0.1 containers can be re-created from a v0.1 checkout of this repo (`git ch
 cp config/quip-miner.toml data/config.toml
 ```
 
-`config/quip-miner.toml` is the v0.3 miner template. If `data/config.toml` is missing, the miner seeds it from this same file on first start, so you can also skip this step and edit the seeded file afterwards.
+`config/quip-miner.toml` is the v0.3 miner template. If `data/config.toml` is missing, the miner seeds it from this same file on first start, but configure the copied template before startup so the first run does not advertise an example endpoint.
 
 ### 2. Configure the node
 
 Edit `data/config.toml`:
-- Uncomment `node_name` and set it for telemetry display
+- Uncomment `node_name` and set it for telemetry display.
+- Replace `[miner].public_host = "203.0.113.10"` with your reachable public IP or hostname, and set `public_port` to your externally exposed HTTP(S) front-door port (normally `20049` for this stack). These required keys are already present in the template, so leaving the example values does not fail parsing, but it advertises the wrong endpoint. Compose does not publish the template’s port `20050`.
 - For CUDA GPU mining (requires NVIDIA GPU + drivers): uncomment the `[cuda.0]` section, and comment out `[cpu]` unless you also want to mine on the CPU.
 - For QPU (D-Wave): uncomment the `[dwave]` section and set `DWAVE_API_TOKEN` in step 3. Its budget keys are documented in the template.
 

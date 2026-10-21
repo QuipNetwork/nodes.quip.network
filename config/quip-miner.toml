@@ -7,8 +7,9 @@
 # operator with a REST surface Caddy cannot reach. docker-compose.yml mounts
 # this file over the image's /app/config.toml, and the image entrypoint copies
 # it to /data/config.toml on first run. After that /data/config.toml is the
-# source of truth (edit + restart). Drop this mount once the upstream template
-# carries the Aglais faucet. The coordinator connects to a chain via
+# source of truth (edit + restart). Keep this mount until all stack-specific
+# defaults, including the faucet and REST port, match the reviewed upstream
+# template. The coordinator connects to a chain via
 # [miner].validators, then supervises the miner processes declared below —
 # each backend section maps to a downloaded binary (see the image's
 # /usr/local/bin). `binary` selects the sa vs chromatic-gibbs variant.
@@ -65,8 +66,9 @@ signer_key = "/data/keystore.json"
 # An empty string is not a host. Set this to the address peers can reach.
 public_host = "203.0.113.10"
 # Port a peer uses to reach this node from outside the host. Required.
-# This is the public front door, not the validator peer port (9944) and
+# This is the public front door, not the validator RPC port (9944) or libp2p peer port (30333) and
 # not the dashboard port (9090). Zero is not a valid port.
+# Example only: this stack normally exposes public port 20049, not 20050.
 public_port = 20050
 
 # The four keys below only populate the on-chain node descriptor, which is what

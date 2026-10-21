@@ -27,7 +27,7 @@ If you're an AI agent working on this repo, read this file first. It's the cross
 | `docker-compose.yml` | Canonical stack — Aglais (the Quip test network) by default. Validator bundled into `cpu`/`cuda` profiles. |
 | `docker-compose.localdev.yml` | **Opt-in, disposable deployments only.** Uses `-p quip-localdev`, dev authority/faucet and namespaced containers/dashboard state. Miner and validator `data/` bind mounts and host ports remain shared with the base stack. `make localdev` stops both projects, wipes chain state/keys and replaces miner config. Namespacing does not make it coexist safely with testnet. |
 | Dashboard image | Runs Caddy (routes `/rpc` → `quip-validator:9944`, `/api/faucet/*` → `quip-faucet:8087`, `/api/v1/*` → `quip-miner:8086`, `/files/*` and `/` → dashboard), syslog-ng on 5514/udp, and the Turso index. Its Caddyfile is `deploy/Caddyfile` in dashboard.quip.network. |
-| `config/quip-miner.toml` | Miner first-run config template, mounted over the image's `/app/config.toml` in the `cpu`/`cuda` services. Mirrors upstream `docker/config.toml` with `faucet_url` set to the Aglais faucet; the upstream template still names the retired faucet. Drop the mount when upstream catches up. |
+| `config/quip-miner.toml` | Mounted first-run v0.3 miner template. Stack-specific defaults include Aglais faucet and REST port 8086. Configure the advertised host/port before startup. Keep the mount until all defaults match a reviewed upstream template. |
 | `config/localdev.{cpu,cuda}.toml` | Localdev miner configs (colocated dev faucet). `make localdev` copies the profile's variant to `data/config.toml` before bringing the stack up. |
 | `chain-specs/aglais-network.json` | Aglais chain spec. Built from `quip-validator` `v0.5.0-rc2`: the `runtime-testnet` Wasm with the `quip_testnet` preset (see README) (the upstream preset name is unchanged). Re-export when upstream genesis changes. |
 | `chain-specs/aglais-network.json.sha256` | SHA-256 checksum sidecar — always update alongside the spec. |
@@ -251,7 +251,7 @@ Verify any port from the public internet with `curl https://check.quip.network/c
 
 | Workflow | v0.1 | v0.2 |
 |---|---|---|
-| First boot | edit `config.toml`, `docker compose up -d` | `make updateconfig` (if migrating); `make testnet`; everything else automatic. |
+| First boot | edit `config.toml`, `docker compose up -d` | Convert if migrating, then review required public address, backend and funding settings before `make testnet`. |
 | Funding the miner | manual transfer | Auto — the miner self-bootstraps via the configured `faucet_url`. |
 | Registering the miner on chain | n/a | Auto — the miner self-registers in `QuantumPow.Miners` on startup. |
 | Stopping the stack | `docker compose down` | `make down` (handles both profile sets). |

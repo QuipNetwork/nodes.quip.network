@@ -80,9 +80,11 @@ signer_key = "/data/keystore.json"
 
 # How peers reach this node from outside the host. Both are required, and an
 # empty string is not a host. This is the public front door, not the validator
-# peer port (9944) and not the dashboard port (9090). A missing or zero value
-# is the one hard failure in this section: the coordinator exits 64.
+# RPC port (9944) or libp2p peer port (30333) and not the dashboard port
+# (9090). A missing or zero value is the one hard failure in this section: the
+# coordinator exits 64.
 public_host = "203.0.113.10"
+# Example only: this stack normally exposes public port 20049, not 20050.
 public_port = 20050
 
 # The four keys below only populate the on-chain node descriptor, which is what
