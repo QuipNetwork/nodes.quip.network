@@ -43,7 +43,7 @@ If you're an AI agent working on this repo, read this file first. It's the cross
 | `cron.sh` | Auto-update sidecar (hourly cron) — detects running profiles from container names, pulls + recreates only on digest change. |
 | `Makefile` | Operator entry points: `make testnet`, `make localdev`, `make updateconfig`, etc. |
 | `env.example` | Template for `.env`. Read alongside `docker-compose.yml` to see all defaults. |
-| `CHANGELOG.md` | Operator-facing release notes — same v0.2 changes documented here, but framed as "what changes" rather than "how the agent should reason." |
+| `CHANGELOG.md` | Operator-facing release history. Historical descriptions are not current deployment instructions. |
 | `docs/testnet-deployment.md` | Bootnode operator runbook (libp2p key, BABE/GRANDPA session keys, ports). |
 
 ## Working conventions
