@@ -302,8 +302,9 @@ binary = "quip-cpu-sa"   # or "quip-cpu-gibbs"
 #
 # The port must match the dashboard image's Caddyfile, which proxies /api/v1/*
 # to quip-miner:8086. Upstream's own template says 20100; this stack uses 8086
-# and keeps the two in sync. Change one and you must change the other. Keep
-# data_dir under the mounted /data volume so history survives restarts. Omit
+# and keeps the two in sync. Change one and you must change the other.
+# QUIP_MINER_REST_URL must also match: the dashboard backend dials it directly.
+# Keep data_dir under the mounted /data volume so history survives restarts. Omit
 # the whole section to disable.
 #
 # Both keys are required once the section exists. A listen address that fails

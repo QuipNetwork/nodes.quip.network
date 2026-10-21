@@ -142,7 +142,7 @@ Review `docker-compose.yml` and `env.example` against your local `.env`:
 - **New env vars** you'll want to set before the first start: `QUIP_MINER_CPUSET`, `VALIDATOR_NAME`, `CERT_EMAIL`.
 - **Image tag vars** (`QUIP_MINER_TAG`, `QUIP_VALIDATOR_TAG`, `QUIP_DASHBOARD_TAG`, `QUIP_FAUCET_TAG`) are unset by default. `CHANNEL` names the tag instead, and every image publishes both `beta` and `stable`. Both channels run Aglais: `stable` is the released line, `beta` the prerelease line ahead of it. Set a tag var only to pin an exact version, and note that a stale pin holds the stack on an old build. `make show-channel` prints what you will actually pull.
 - **Removed env vars** — delete these from your `.env` if present (they're no longer consumed by v0.2 and only clutter the file):
-  - `QUIP_NODE_URL` — superseded by `QUIP_VALIDATOR_RPC_URLS` (now drives both chain indexing and the miner REST surface; comma-separated list of substrate WS URLs).
+  - `QUIP_NODE_URL` — superseded by `QUIP_VALIDATOR_RPC_URLS` (chain indexing only; comma-separated substrate WS URLs). `QUIP_MINER_REST_URL` separately controls the dashboard’s miner REST connection.
   - `QUIP_NODE_TOKEN` — removed; bearer-token access control moved out of the dashboard image into the deployment layer (reverse-proxy auth, network policy).
 - **Repointing for miner-only nodes**: if your `.env` had `QUIP_NODE_URL=https://cpu-1.nodes.quip.network` (or similar single-host), the v0.2 equivalent is `QUIP_VALIDATOR_RPC_URLS` pointing at a public full node's substrate WS endpoint, such as the Aglais bootnodes (comma-separated if you want failover across multiple validators):
   ```
@@ -425,7 +425,7 @@ Certs persist in the `quip-caddy-data` named volume across container recreations
 
 The dashboard polls the local validator (`ws://quip-validator:9944`) and the local miner (`http://quip-miner:8086`) over the compose network. The node's RPC is **not** exposed to the host directly. All external traffic goes through Caddy in the dashboard container.
 
-For miner-only nodes (no colocated validator), point the indexer at a public full node via `QUIP_VALIDATOR_RPC_URLS` in `.env`. The value is comma-separated; the indexer rotates through the list on failure:
+To index a remote validator, set `QUIP_VALIDATOR_RPC_URLS` in `.env`. This changes only the dashboard; it neither removes the bundled validator nor changes the miner’s `[miner].validators`. A genuinely miner-only deployment needs a separately reviewed Compose override. The value is comma-separated; the indexer rotates through the list on failure:
 
 ```bash
 QUIP_VALIDATOR_RPC_URLS=wss://bootnode-1.aglais.quip.network:20049/rpc,wss://bootnode-2.aglais.quip.network:20049/rpc,wss://bootnode-3.aglais.quip.network:20049/rpc

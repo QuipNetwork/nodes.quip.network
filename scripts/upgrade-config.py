@@ -53,8 +53,8 @@ ENV_BACKUP_NAME = ".env.v0.1_backup"
 # Block appended to .env when QUIP_VALIDATOR_RPC_URLS isn't already documented.
 ENV_V02_BLOCK = """
 # --- v0.2 dashboard indexer (added by scripts/upgrade-config.py) ------------
-# Drives both the chain-side indexer (substrate WS, epochs/finalized/etc.)
-# and the miner REST surface that Caddy fronts on the same host. Comma-
+# Drives the chain-side indexer only (substrate WS, epochs/finalized/etc.).
+# QUIP_MINER_REST_URL separately selects the miner REST endpoint. Comma-
 # separated; defaults to the colocated validator (ws://quip-validator:9944)
 # when unset, so most operators don't need to set this explicitly. Override
 # only when the miner runs on a host without its own local validator.
