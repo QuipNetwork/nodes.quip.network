@@ -29,7 +29,7 @@ If you're an AI agent working on this repo, read this file first. It's the cross
 | Dashboard image | Runs Caddy (routes `/rpc` → `quip-validator:9944`, `/api/faucet/*` → `quip-faucet:8087`, `/api/v1/*` → `quip-miner:8086`, `/files/*` and `/` → dashboard), syslog-ng on 5514/udp, and the Turso index. Its Caddyfile is `deploy/Caddyfile` in dashboard.quip.network. |
 | `config/quip-miner.toml` | Mounted first-run v0.3 miner template. Stack-specific defaults include Aglais faucet and REST port 8086. Configure the advertised host/port before startup. Keep the mount until all defaults match a reviewed upstream template. |
 | `config/localdev.{cpu,cuda}.toml` | Localdev miner configs (colocated dev faucet). `make localdev` copies the profile's variant to `data/config.toml` before bringing the stack up. |
-| `chain-specs/aglais-network.json` | Aglais chain spec. Built from `quip-validator` `v0.5.0-rc2`: the `runtime-testnet` Wasm with the `quip_testnet` preset (see README) (the upstream preset name is unchanged). Re-export when upstream genesis changes. |
+| `chain-specs/aglais-network.json` | Aglais chain spec. Built from `quip-validator` `v0.5.0-rc2`: the `runtime-testnet` Wasm with the `quip_testnet` preset (see README) (the upstream preset name is unchanged). Keep it across ordinary image and runtime upgrades; it changes only at a coordinated relaunch from a new genesis (see Chain spec drift). |
 | `chain-specs/aglais-network.json.sha256` | SHA-256 checksum sidecar — always update alongside the spec. |
 | `data/config.toml` | Gitignored operator configuration, seeded from `config/quip-miner.toml` on first start. |
 | `data/config.cpu.toml`, `data/config.cuda.toml` | Legacy v0.1 `[global]` examples, not valid v0.3 startup configs. New operators copy `config/quip-miner.toml`; enable the desired backend there. |
@@ -87,6 +87,8 @@ The `cuda` service is wired for [NVIDIA MPS](https://docs.nvidia.com/deploy/mps/
 ### Chain spec drift
 
 `chain-specs/aglais-network.json` is built from `quip-validator` `v0.5.0-rc2`: the `runtime-testnet` Wasm with the `quip_testnet` preset. Aglais is the Quip test network (like Sepolia for Ethereum). Its genesis is `0xc714…0e54` (runtime spec 120). The image's built-in `quip-testnet` alias still loads the retired spec-119 file, so never re-export it from the image; always boot from this file.
+
+Keep the committed spec across ordinary image and runtime upgrades: a runtime upgrade happens on chain and leaves the genesis unchanged. A checksum failure (`(cd chain-specs && shasum -a 256 -c aglais-network.json.sha256)`) calls for finding out what changed the file and restoring it from git, not for regenerating the spec or its sidecar. A new spec comes only with a coordinated relaunch from a new genesis, such as the spec-120 relaunch, which also moved the validator and dashboard data directories. Check a running node's chain with `chain_getBlockHash(0)`.
 
 The validator base path is `data/aglais-120-chain-db`, one directory per genesis. Because the chain id never changes, an older base path (`data/aglais-chain-db`, `data/validator-data`) holds a `chains/quip_testnet` database from a retired genesis. Mounting it would fail on genesis mismatch. The dashboard's `dashboard-data-120` is per genesis for the same reason: its index binds to the first genesis it sees.
 
@@ -229,9 +231,9 @@ Verify any port from the public internet with `curl https://check.quip.network/c
 
 ## Chain spec
 
-- v0.1 had no on-chain state. v0.2 introduces a committed chain spec (mirrored from `quip-validator`). Since the 2026-09-02 relaunch it is `chain-specs/aglais-network.json` for Aglais, the Quip test network.
-- The genesis hash MUST match what bootnodes are serving. Mismatch presents as silent peering failure: libp2p layer connects, substream-level handshake rejects. Re-export procedure documented in README.
-- `chain-specs/aglais-network.json.sha256` is the checksum sidecar — always re-export both files together.
+- v0.1 had no on-chain state. v0.2 introduces a committed chain spec (mirrored from `quip-validator`). Since the 2026-09-02 relaunch it is `chain-specs/aglais-network.json` for Aglais, the Quip test network; since the spec-119 relaunch it is the v0.4.0 linux/amd64 export.
+- The genesis hash MUST match what bootnodes are serving. A mismatch can prevent peering even when transport connections succeed. Keep the committed spec across ordinary image and runtime upgrades; replace it only for a coordinated relaunch from a new genesis (see Chain spec drift).
+- `chain-specs/aglais-network.json.sha256` is the checksum sidecar — re-export both files together for a relaunch, and never regenerate the sidecar to accept a file that changed for an unknown reason.
 
 ## Topology + difficulty (on-chain state)
 
@@ -262,7 +264,7 @@ Verify any port from the public internet with `curl https://check.quip.network/c
 
 1. **Stale `docker-compose.override.yml` working-copy file.** `git pull` from the v0.2 rename commit (`d5c7ac3`) doesn't delete operator working-copy files. An untracked `docker-compose.override.yml` will still auto-load and override every `docker compose` call to the dev chain. Symptom: validator logs `📋 Chain specification: Development` instead of `Quip Testnet`. Fix: `rm docker-compose.override.yml` on the operator host.
 2. **Obsolete REST keys.** v0.3 uses `[dashboard].listen = "0.0.0.0:8086"`. Old `[miner].rest_port` does not configure this listener. Caddy and `QUIP_MINER_REST_URL` must match.
-3. **Chain spec drift.** Genesis hash changes upstream → silent peering failure. Always re-export `chain-specs/aglais-network.json` after pulling a new `quip-validator` image.
+3. **Chain spec drift.** Keep the committed Aglais spec across ordinary image and runtime updates. A different genesis is a coordinated network relaunch, not a routine image update: replace the spec only then, with new data directories as at the spec-119 relaunch, and check the export's genesis before adopting it.
 4. **Seed the topology before miners join a fresh testnet.** No miner can submit a proof until sudo seeds `DefaultTopology` via `quip-coordinator seed-chain`.
 5. **Ownership.** Keep the bundled stack on 1000:1000. The miner entrypoint re-owns `data/`; host UID/GID values can conflict with the validator/dashboard. Do not recursively chown a running validator database.
 6. **Backend selection is config-driven.** The v0.3 entrypoint starts `quip-coordinator --config /data/config.toml`, which supervises the selected backend binaries. Enable `[dwave]` (or the alternative `[qpu]`, not both), set its monthly `budget` and `budget_reset_day`, and supply `DWAVE_API_TOKEN` / `DWAVE_API_SOLVER` through `.env`. Credentials do not belong in TOML; anneal/read targets come from chain difficulty.

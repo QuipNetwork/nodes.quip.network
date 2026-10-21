@@ -512,6 +512,8 @@ curl -s -X POST http://localhost:20049/rpc -H 'content-type: application/json' \
 
 Use `https://<your-hostname>/rpc` on a TLS node. The validator also logs `Initializing Genesis block/state (… header-hash: 0xc714…0e54)` on its first start. The offline boot above checks the committed file; the genesis check confirms which chain a running node has joined.
 
+Keep the committed spec across ordinary image and runtime upgrades: a runtime upgrade happens on chain and leaves the genesis unchanged. If the checksum fails, find out what changed the file and restore it from git; do not regenerate the checksum to accept unknown bytes. A new genesis is a coordinated network relaunch, such as the [spec-120 relaunch](#aglais-relaunch-spec-120), and comes with a new spec and new validator and dashboard data directories.
+
 #### Authorities
 
 Genesis authorities, sudo, and the full set-keys procedure live in [`quip-validator/docs/genesis-quip-testnet.md`](https://gitlab.com/quip.network/quip-validator/-/blob/main/docs/genesis-quip-testnet.md). Operator key handling is documented in [`quip-validator/docs/testnet-keys.md`](https://gitlab.com/quip.network/quip-validator/-/blob/main/docs/testnet-keys.md).
@@ -641,7 +643,7 @@ Changing `QUIP_LOG_MAX_BYTES` or `QUIP_LOG_KEEP` requires a container recreate, 
 | `data/config.toml` | Active node configuration (copied or seeded from `config/quip-miner.toml`) |
 | `data/config.cpu.toml` | Legacy CPU mode template in the old `[global]` schema; the v0.3 miner rejects it (no `[miner]` section) |
 | `data/config.cuda.toml` | Legacy CUDA GPU mode template in the old `[global]` schema; the v0.3 miner rejects it (no `[miner]` section) |
-| `chain-specs/aglais-network.json` | Aglais (Quip test network) chain spec (committed; mirrored from quip-validator) |
+| `chain-specs/aglais-network.json` | Aglais (Quip test network) chain spec (committed; mirrored from quip-validator). Keep it across ordinary image and runtime upgrades; its genesis changes only at a coordinated relaunch |
 | `chain-specs/aglais-network.json.sha256` | SHA-256 checksum for the Aglais spec |
 | `data/aglais-120-chain-db/` | Validator base path (keystore, db, libp2p key; gitignored) |
 | `docs/testnet-deployment.md` | Operator host setup for canonical testnet bootnode validators |
