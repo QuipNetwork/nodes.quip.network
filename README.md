@@ -66,7 +66,7 @@ What changed on the host:
 
 - `chain-specs/aglais-network.json` replaces `chain-specs/quip-testnet.json`. Genesis is `0xc7145a3f75f272fd19d27cf4466567f6fd893b87098d6b604078d467590b0e54`. Bootnodes are `bootnode-{1,2,3}.aglais.quip.network`.
 - The validator base path moved from `data/validator-data` to `data/aglais-120-chain-db`. Aglais keeps the chain id `quip_testnet`, so the new spec would open the old database and reject it on genesis mismatch. A fresh directory keeps the two apart.
-- Both image channels, `stable` and `beta`, run Aglais. Run `make show-channel` to see the exact tag.
+- Both image channels, `stable` and `beta`, run Aglais, and `QUIP_VALIDATOR_TAG` overrides `CHANNEL` for the validator. Run `make show-channel` to see the exact tag. Channels are moving tags: record the pulled image digest for build provenance. Do not use `latest` as a release pointer.
 - The faucet is `https://faucet.aglais.quip.network`. The miner funds and registers itself again on the new chain, so `faucet_url` in `data/config.toml` must point at the Aglais faucet. Fresh installs get it from `config/quip-miner.toml`, which compose mounts over the miner image's first-run template.
 - The dashboard keeps its index in `dashboard-data-120`, a new directory, so it starts clean on Aglais.
 
@@ -85,7 +85,7 @@ The converter does not add missing `[miner].public_host` or `public_port`. Set a
 
 `up -d` creates `data/aglais-120-chain-db` and syncs Aglais from genesis. Check the finite startup gate and progress under [Initial sync](#initial-sync).
 
-The miner keystore at `data/keystore.json` still loads, but the miner image the `BETA` channel selects signs with the H4 suite and derives a different on-chain account from the same seed. The miner funds and registers that new account itself on first start against Aglais, through `faucet_url`. The `ss58` field inside `keystore.json` is stale metadata from the H3 era and is no longer the account the miner uses. Read the live account from the dashboard or from `QuantumPow.Miners`, not from the file.
+The miner keystore at `data/keystore.json` still loads, but the Aglais v0.3 miner signs with the H4 suite and derives a different on-chain account from the same seed. The miner funds and registers that new account itself on first start against Aglais, through `faucet_url`. The `ss58` field inside `keystore.json` is stale metadata from the H3 era and is no longer the account the miner uses. Read the live account from the dashboard or from `QuantumPow.Miners`, not from the file.
 
 Nothing from the retired network is deleted for you. The old chain database stays at `data/validator-data` and the old dashboard index stays in the `quip-pgdata` volume. Delete both when you no longer need them:
 
@@ -140,7 +140,7 @@ Pull the branch or release you deploy from. Do not merge the obsolete `v0.2` bra
 Review `docker-compose.yml` and `env.example` against your local `.env`:
 
 - **New env vars** you'll want to set before the first start: `QUIP_MINER_CPUSET`, `VALIDATOR_NAME`, `CERT_EMAIL`.
-- **Image tag vars** (`QUIP_MINER_TAG`, `QUIP_VALIDATOR_TAG`, `QUIP_DASHBOARD_TAG`, `QUIP_FAUCET_TAG`) are unset by default. `CHANNEL` names the tag instead, and every image publishes both `beta` and `stable`. Both channels run Aglais: `stable` is the released line, `beta` the prerelease line ahead of it. Set a tag var only to pin an exact version, and note that a stale pin holds the stack on an old build. `make show-channel` prints what you will actually pull.
+- **Image tag vars** (`QUIP_MINER_TAG`, `QUIP_VALIDATOR_TAG`, `QUIP_DASHBOARD_TAG`, `QUIP_FAUCET_TAG`) are unset by default. `CHANNEL` names the tag instead, and every image publishes both `beta` and `stable`. Both channels run Aglais: `stable` follows releases, and `beta` follows releases and release candidates, so the two can point at the same image. Set a tag var only to pin an exact version, and note that a stale pin holds the stack on an old build. `make show-channel` prints image references, not the immutable build behind a moving tag. Record image digests after pulling.
 - **Removed env vars** — delete these from your `.env` if present (they're no longer consumed by v0.2 and only clutter the file):
   - `QUIP_NODE_URL` — superseded by `QUIP_VALIDATOR_RPC_URLS` (chain indexing only; comma-separated substrate WS URLs). `QUIP_MINER_REST_URL` separately controls the dashboard’s miner REST connection.
   - `QUIP_NODE_TOKEN` — removed; bearer-token access control moved out of the dashboard image into the deployment layer (reverse-proxy auth, network policy).

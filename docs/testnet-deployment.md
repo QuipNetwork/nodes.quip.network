@@ -8,7 +8,7 @@ This repo is infrastructure-as-code. No operator secrets (mnemonics, node keys) 
 
 | Item | Value |
 |---|---|
-| Image | The tag `CHANNEL` names, `beta` by default. Both channels are Aglais. Run `make show-channel` to resolve what you will pull. |
+| Image | The tag `CHANNEL` names (`beta` by default), overridden by `QUIP_VALIDATOR_TAG` when set. Both channels are Aglais. `make show-channel` prints the image reference, not the resolved digest; record the image digest after pulling. Do not use `latest` as a release pointer. |
 | Chain spec | `chain-specs/aglais-network.json` (committed; same file every operator uses) |
 | Base path | `data/aglais-120-chain-db` (mounted at `/data` in the validator container) |
 | Compose v2.20+ | required for `depends_on.required: false` |

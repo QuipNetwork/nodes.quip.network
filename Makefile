@@ -27,8 +27,8 @@ COMPOSE          := docker compose
 COMPOSE_LOCALDEV := docker compose -p quip-localdev -f docker-compose.yml -f docker-compose.localdev.yml
 # Localdev resolves the newest published tag per image at run time. CI does not
 # move `latest` for rc builds, so tracking it silently holds localdev on an old
-# build. `make testnet` deliberately keeps `latest` — a release pointer is what
-# a production stack wants.
+# build. `make testnet` uses CHANNEL (beta by default), unless an explicit
+# per-image tag overrides it. `make show-channel` prints those references.
 TAGS_ENV         := data/localdev.tags.env
 # --env-file replaces compose's default .env loading, so pass both: .env first
 # for operator settings, the resolved tags second. A QUIP_*_TAG pinned in .env
