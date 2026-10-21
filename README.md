@@ -367,13 +367,17 @@ stack runs an archive node and replays every block from genesis. Later starts
 reuse the database in `data/aglais-120-chain-db` and only import the blocks
 produced while the node was stopped.
 
-The miner waits on purpose. It reads the chain through the validator and
-gives wrong answers against a node that is still catching up: the
-coordinator reads the runtime at the validator's best block. A node at
-genesis reports the genesis runtime, so the coordinator exits with
-`validator runtime quip/103 exposes QuantumPowApi v1, but this coordinator drives
-v2 — upgrade the validator`. The validator does not need an upgrade. It needs to
-finish the sync.
+The miner needs current chain state, and the coordinator waits for the sync on
+its own as well. Aglais's genesis runtime is spec 119, which already exposes
+`QuantumPowApi` v2, the coordinator's minimum, so the coordinator's runtime
+check passes even against a node that is still catching up. Until the
+validator stops syncing, the coordinator logs `validator is syncing at block …;
+waiting before funding and mining`. The
+`validator runtime quip/103 exposes QuantumPowApi v1` error came from the
+retired testnet's genesis runtime and does not occur on Aglais. If the
+coordinator does reject the runtime, query `state_getRuntimeVersion` at the
+block being diagnosed and check sync progress before deciding whether an image
+upgrade is needed.
 
 The dashboard does not depend on the validator's healthcheck, so it starts
 at once. Its indexer applies its own sync gate: while the validator is
@@ -389,10 +393,12 @@ docker compose --profile cpu ps          # quip-validator: (health: starting) ->
 A syncing node reports its target block and its peer count:
 `⚙️ Syncing 234.6 bps, target=#1353316 (4 peers)`.
 
-A node that stays at block 0 with 0 peers is on the wrong genesis. Check that
-`--chain` points at `chain-specs/aglais-network.json`, whose genesis is
-`0xc714…0e54`, and that `data/aglais-120-chain-db` does not hold a database
-from another chain. Pass the file, not a preset name.
+A node that stays at block 0 with 0 peers may be on the wrong genesis, but DNS,
+a firewall, bootnode reachability or another network failure can produce the
+same symptom. Check connectivity, and check that `--chain` points at
+`chain-specs/aglais-network.json`, whose genesis is `0xc714…0e54`, and that
+`data/aglais-120-chain-db` does not hold a database from another chain. Pass the
+file, not a preset name.
 
 #### Local dev chain
 

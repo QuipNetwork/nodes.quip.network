@@ -3,11 +3,13 @@
 #
 # Compose gates the miner and the faucet on this check. Both read or write the
 # chain through the validator's RPC, and both misbehave against a node that is
-# still catching up: the miner's coordinator preflight reads the runtime at
-# the node's best block, so a node at genesis reports the genesis runtime
-# (`quip/103`, `QuantumPowApi` v1) and the coordinator refuses to drive it,
-# while the faucet signs and submits balance transfers that a still-syncing
-# validator cannot process against the current runtime.
+# still catching up: until the node reaches the chain head, the miner reads
+# stale state, such as an outdated balance and a mining snapshot from a round
+# that has already ended, and the faucet submits its mints against that stale
+# state. The coordinator also
+# waits for the sync on its own. Aglais's genesis runtime (spec 119) already
+# exposes QuantumPowApi v2, the coordinator's minimum, so its runtime check
+# passes during the sync.
 #
 # The node ships no HTTP client (no curl, no wget), so this speaks JSON-RPC over
 # bash's /dev/tcp instead of adding a dependency to the image.

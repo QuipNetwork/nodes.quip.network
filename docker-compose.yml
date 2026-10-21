@@ -105,12 +105,15 @@ services:
         aliases:
           - quip-miner
     depends_on:
-      # service_healthy, not service_started: the coordinator's preflight reads
-      # the runtime at the validator's best block, so against a node that is
-      # still catching up it reads the genesis runtime (quip/103, QuantumPowApi
-      # v1) and exits. Waiting for the sync to finish is what makes that check
-      # meaningful. A fresh testnet install therefore holds here until the
-      # initial sync completes; see "Initial sync" in README.md.
+      # service_healthy, not service_started: the miner reads the chain
+      # through the validator and needs current state. The coordinator's
+      # preflight reads the runtime at the validator's best block; Aglais's
+      # genesis runtime (spec 119) already exposes QuantumPowApi v2, the
+      # coordinator's minimum, so that check passes during the sync, and the
+      # coordinator also waits for the sync itself before funding and mining.
+      # This gate normally holds the miner until the initial sync completes,
+      # but required: false and the finite start period do not guarantee it;
+      # see "Initial sync" in README.md.
       quip-validator:
         condition: service_healthy
         required: false
