@@ -15,7 +15,7 @@ This guide sets up a DigitalOcean Droplet that:
 ### Recommended Spec
 
 - **Image:** Ubuntu 24.04 LTS
-- **Plan:** Basic, 2 GB RAM / 1 vCPU minimum (scale as needed)
+- **Plan:** size for the validator, miner and dashboard together. The developers.quip.network [validator guide](https://developers.quip.network/docs/nodes/run-a-validator-testnet) gives 4 CPU cores (x86_64), 8 GB of RAM and a 200 GB SSD as the baseline for a validator alone; add the miner on top. The CPU miner defaults to a 16 GiB memory ceiling (not a reservation); a 2 GB / 1 vCPU droplet is not a validated minimum for this archive-node stack. Reserve memory for the validator/dashboard and monitor growing archive storage.
 - **Region:** Closest to your users
 - **Authentication:** SSH key (do not use password auth)
 - **Networking:** Enable the free DigitalOcean firewall
@@ -25,7 +25,7 @@ This guide sets up a DigitalOcean Droplet that:
 ```bash
 doctl compute droplet create my-quip-node \
   --region nyc1 \
-  --size s-1vcpu-2gb \
+  --size <validated-droplet-size> \
   --image ubuntu-24-04-x64 \
   --ssh-keys <your-ssh-key-fingerprint> \
   --wait
@@ -70,19 +70,23 @@ usermod -aG sudo deploy
 # Copy SSH keys to the new user
 rsync --archive --chown=deploy:deploy ~/.ssh /home/deploy
 
-# From now on, SSH in as: ssh deploy@<DROPLET_IP>
+# Complete the root-only firewall and Docker installation below first.
+# Then reconnect as deploy before cloning and operating the stack.
 ```
 
 ### 3.3 Configure the Firewall
 
 ```bash
 ufw allow OpenSSH
-ufw allow 20049/udp    # QUIC peer-to-peer
-ufw allow 20049/tcp    # QUIC peer-to-peer
+ufw allow 20049/tcp    # Caddy dashboard, miner telemetry and substrate RPC
+ufw allow 30333/tcp    # Validator libp2p TCP
+ufw allow 30333/udp    # Published by compose; peering itself uses 30333/tcp
 ufw allow 80/tcp       # Caddy HTTP + Let's Encrypt HTTP-01 challenge
 ufw allow 443/tcp      # Caddy HTTPS (dashboard UI + node REST)
 ufw enable
 ```
+
+Apply the same intended ingress rules to the DigitalOcean cloud firewall. Docker-published ports may bypass UFW forwarding rules; use the cloud firewall or Docker-aware host filtering rather than treating UFW alone as the exposure boundary.
 
 ### 3.4 Install Docker & Docker Compose
 
@@ -114,16 +118,9 @@ sudo curl -SL https://github.com/docker/compose/releases/latest/download/docker-
 sudo chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
 ```
 
-### 3.5 Tune Kernel Networking (recommended)
+### 3.5 Reconnect as the deployment user
 
-Enable BBR + fair-queueing + disable slow-start-after-idle on the host. These improve throughput for long-lived TCP connections (HTTP/2, node REST) and provide the packet pacing BBR requires:
-
-```bash
-cd ~/app   # after cloning in step 4.1
-sudo ./scripts/sysctl-tune.sh
-```
-
-Idempotent; writes `/etc/sysctl.d/99-quip.conf`. Ubuntu 24.04 has all prerequisites.
+Reconnect over SSH as `deploy` after the Docker group change. Run the deployment steps below as that user; use `sudo` only where shown. Membership in the Docker group grants root-equivalent control of the host. Kernel tuning is done after the repository has been cloned.
 
 ---
 
@@ -134,68 +131,42 @@ Idempotent; writes `/etc/sysctl.d/99-quip.conf`. Ubuntu 24.04 has all prerequisi
 ```bash
 git clone https://gitlab.com/quip.network/nodes.quip.network.git ~/app
 cd ~/app
+
+# Optional, Linux host networking tuning (BBR/fq):
+sudo ./scripts/sysctl-tune.sh
 ```
 
-### 4.2 Choose a mode and copy the config template
+The tuning script writes `/etc/sysctl.d/99-quip.conf` and applies system sysctls; review it before running on a shared host.
+
+### 4.2 Copy the current config template
 
 ```bash
-# CPU mining
-cp data/config.cpu.toml data/config.toml
-
-# CUDA GPU mining (requires NVIDIA GPU + drivers)
-cp data/config.cuda.toml data/config.toml
-
-# QPU mining (D-Wave)
-cp data/config.qpu.toml data/config.toml
+cp config/quip-miner.toml data/config.toml
 ```
+
+Do not copy the legacy `data/config.cpu.toml` or `data/config.cuda.toml`: their `[global]` schema is rejected by the v0.3 coordinator. There is no `data/config.qpu.toml` template.
 
 ### 4.3 Configure the node
 
-Edit `data/config.toml`:
+Edit the copied `data/config.toml`; keep its `[miner]`, backend and `[dashboard]` sections:
 
-```toml
-[global]
-node_name = "my-node"
-listen = "::"                               # Dual-stack IPv4+IPv6
-port = 20049
-public_host = "mynode.example.com"          # Your DNS name (enables certbot TLS)
-secret = "CHANGE_ME"                        # Unique value for node identity
+- Set `node_name` to a public telemetry name.
+- Replace `public_host` with `mynode.example.com` and set `public_port = 20049`, the front-door port exposed by this stack. The example IP and port are not your deployment’s address.
+- Keep `[miner].validators` pointed at the bundled validator and `[dashboard].listen = "0.0.0.0:8086"` for the Caddy proxy.
+- CPU: keep `[cpu]`. CUDA: enable `[cuda.0]` (NVIDIA GPU, drivers and container runtime required); keep `[cpu]` only if you also want CPU mining.
+- D-Wave: enable `[dwave]`, configure its budget, and provide `DWAVE_API_TOKEN` and an appropriate `DWAVE_API_SOLVER` in `.env`. Keeping a CPU backend lets the coordinator use it when QPU access is unavailable.
 
-peer = [
-    "qpu-1.nodes.quip.network:20049",
-    "cpu-1.quip.carback.us:20049",
-    "gpu-1.quip.carback.us:20049",
-    "gpu-2.quip.carback.us:20050",
-]
-
-verify_tls = false
-
-# TLS certificates for QUIC transport (optional; see TLS.md in quip-miner
-# for wiring real certs into QUIC — Caddy manages HTTP(S) certs separately).
-# tls_cert_file = "/data/certs/private/fullchain.pem"
-# tls_key_file = "/data/certs/private/privkey.pem"
-
-tofu = true
-trust_db = "/data/trust.db"
-
-# REST API on port 80 inside the container. Caddy (on the compose network)
-# fronts this; the host never sees port 80 of this container directly.
-rest_host = "0.0.0.0"
-rest_port = -1
-rest_insecure_port = 80
-```
+See [README Setup](README.md#setup) and [`config/config.example.toml`](config/config.example.toml) for the full current schema. The old `[global]`, miner QUIC peers, `secret`, and miner-managed TLS settings do not apply to this coordinator.
 
 ### 4.4 Configure environment variables
 
 ```bash
 cp env.example .env
-printf 'PUID=%s\nPGID=%s\n' "$(id -u)" "$(id -g)" >> .env
+# Leave PUID/PGID unset: all three containers use 1000:1000.
 chmod 600 .env
 ```
 
-The `printf` line seeds `.env` with your host's uid/gid. Since quip-miner v0.1.7 the node container runs as a non-root `quip` user and chowns `/data` to match `PUID`/`PGID`. Matching these to your `deploy` user's uid keeps files editable without `sudo`.
-
-Run the `printf` line as `deploy`, not as `root`. A root shell writes `PUID=0`, and the dashboard image refuses that value and exits.
+Keep `PUID`/`PGID` unset, or explicitly set both to `1000`. The validator and dashboard honour these variables; the miner does not and recursively owns all of `data/` as 1000:1000 on every start. That includes the validator database and dashboard logs, so mapping only the other containers to a different host user creates conflicting ownership. If `deploy` has a different uid, use `sudoedit data/config.toml` when needed. The dashboard rejects zero IDs. See [README ownership guidance](README.md#3-configure-credentials).
 
 Edit `.env`:
 
@@ -210,7 +181,8 @@ QUIP_HOSTNAME=mynode.example.com, mynode.example.com:20049
 CERT_EMAIL=admin@example.com
 
 # D-Wave API token (QPU only)
-DWAVE_API_KEY=
+DWAVE_API_TOKEN=
+DWAVE_API_SOLVER=
 ```
 
 `.env` is docker compose's interpolation source, not a blanket container env file — a variable only reaches a container when `docker-compose.yml` wires it through an `environment:` entry (see `env.example` for the documented knobs).
@@ -225,26 +197,25 @@ docker compose --profile cpu up -d
 docker compose --profile cuda up -d
 ```
 
-QPU / D-Wave mining runs under the `cpu` profile — there is no separate `qpu` profile in v0.2. Uncomment the `[qpu]` and `[dwave]` sections in `data/config.toml` and set `DWAVE_API_KEY` in `.env`; the miner's mode resolution picks it up on the next restart.
+QPU / D-Wave mining runs under the `cpu` profile. Enable `[dwave]` only (the `[qpu]` name is an alternative, not a second required table), configure its budget, and set `DWAVE_API_TOKEN` plus an appropriate `DWAVE_API_SOLVER`. The v0.3 coordinator launches the configured backends on restart.
 
-Each command brings up the selected node plus `quip-dashboard`. The dashboard container runs Caddy, which provisions a Let's Encrypt cert for `QUIP_HOSTNAME` on first startup and serves both the dashboard SPA (at `/`) and node REST (at `/api/v1/*`) over HTTPS. Open your browser to `https://mynode.example.com/`.
+Choose one miner profile. Each command brings up the miner, the local `quip-validator`, and `quip-dashboard`. A fresh archive sync can take hours; see [Initial sync](README.md#initial-sync). The dashboard container runs Caddy, which provisions a Let's Encrypt cert for `QUIP_HOSTNAME` on first startup and serves both the dashboard SPA (at `/`) and node REST (at `/api/v1/*`) over HTTPS. Open your browser to `https://mynode.example.com/`.
 
 Caddy's certs persist in the `quip-caddy-data` named volume; renewals happen automatically (no cron or sidecar needed).
 
-The dashboard is always bundled with the `cpu` and `cuda` profiles in v0.2 — the v0.1 `-nodash` profile variants no longer exist.
+The dashboard is always bundled with the `cpu` and `cuda` profiles — the v0.1 `-nodash` profile variants no longer exist.
 
 ### 4.6 Set up auto-updates
 
-Add an hourly cron job to check for new images and recreate the container only when the digest changes. Replace `<profile>` with your mode (`cpu` or `cuda`):
+Use the repository’s profile-detecting updater rather than a separate hand-written cron line:
 
 ```bash
-crontab -e
-
-# Add this line (runs hourly at minute 0):
-0 * * * * cd ~/app && docker compose --profile <profile> up -d --remove-orphans >> /var/log/quip-update.log 2>&1
+./cron.sh --install
 ```
 
-`docker compose up -d` is a no-op when the image has not changed — the node keeps running uninterrupted between actual updates. `--remove-orphans` clears containers from a dropped or replaced service, so an old container never keeps a port the new stack needs.
+It checks hourly and writes `data/update.log`. The installing user needs Docker access and permission to write that file. The miner re-owns `data/` as 1000:1000; if `deploy` has a different uid, use a suitably authorized user (for example `sudo ./cron.sh --install`) and ensure that user also has any required registry credentials. Do not redirect an unprivileged cron job to an unprovisioned `/var/log/quip-update.log`: failure to open the log prevents the update command from running.
+
+Remove the job with `./cron.sh --uninstall` under the same user. The updater checks moving tags via `pull_policy: always` and uses `--remove-orphans` to remove superseded services.
 
 ---
 
@@ -272,7 +243,7 @@ Caddy provisions a cert via **Let's Encrypt** on first startup (ZeroSSL as autom
 
 To pin ZeroSSL as the primary issuer, mount your own Caddyfile over `/etc/caddy/Caddyfile` in `docker-compose.override.yml` and optionally set `ZEROSSL_API_KEY` in `.env` for pre-provisioned EAB credentials.
 
-**QUIC transport TLS** on port 20049 (node-to-node peer traffic) is a separate concern. The default configuration uses TOFU + `trust.db` for peer identity. See [TLS.md](https://gitlab.com/quip.network/quip-solver/-/blob/main/docker/TLS.md) in quip-miner for wiring real certs into QUIC.
+Validator peer traffic uses libp2p on `30333/tcp`; compose also publishes `30333/udp`. Port `20049/tcp` is Caddy’s HTTP(S) front door; the old miner QUIC/TOFU `trust.db` setup does not apply to this stack.
 
 For DNS-01 challenges, alternate CAs (Let's Encrypt, Buypass), or other advanced options, mount your own Caddyfile over `/etc/caddy/Caddyfile` in `docker-compose.override.yml` — see the [Caddy docs](https://caddyserver.com/docs/automatic-https).
 
@@ -282,22 +253,22 @@ For DNS-01 challenges, alternate CAs (Let's Encrypt, Buypass), or other advanced
 
 | Task | Command |
 |------|---------|
-| View node logs | `docker compose logs -f cpu` (or `cuda`, `qpu`) |
+| View node logs | `docker compose logs -f cpu` (or `cuda`; D-Wave uses `cpu`) |
 | View dashboard logs | `docker compose logs -f dashboard` |
 | View Caddy / TLS logs | `docker compose logs -f dashboard` |
-| View auto-update logs | `tail -f /var/log/quip-update.log` |
+| View auto-update logs | `tail -f data/update.log` |
 | Restart after config change | `docker compose restart cpu` |
 | Restart after .env change | `docker compose --profile cpu up -d --force-recreate` |
 | Force pull & redeploy | `docker compose pull cpu && docker compose up -d cpu` |
 | Stop everything | `docker compose --profile cpu down` |
-| Stop & remove volumes | `docker compose down -v` (destroys data) |
+| Stop & remove named volumes | `docker compose --profile cpu --profile faucet down -v` — deletes named volumes, including TLS state; bind-mounted chain/miner/dashboard data remains. Back up first. |
 | Update server packages | `sudo apt update && sudo apt upgrade -y` |
 | Check disk usage | `df -h && docker system df` |
 | Prune unused Docker objects | `docker system prune -af` |
 | Edit config | `nano data/config.toml && docker compose restart cpu` |
 | Edit env vars | `nano .env && docker compose --profile cpu up -d --force-recreate` |
 | Inspect cert (live) | `openssl s_client -connect mynode.example.com:443 -servername mynode.example.com -brief </dev/null` |
-| Force cert renewal | `docker restart quip-dashboard` (normally not needed — Caddy renews on its own. The image sets `admin off`, so `caddy reload` has no admin endpoint to talk to.) |
+| Restart dashboard/Caddy | `docker restart quip-dashboard` — not a forced certificate renewal. Caddy renews automatically; its admin API is disabled. |
 
 ---
 
@@ -305,15 +276,14 @@ For DNS-01 challenges, alternate CAs (Let's Encrypt, Buypass), or other advanced
 
 ### Automated Backups
 
-Cron job to back up the data directory to DigitalOcean Spaces (S3-compatible):
+Do not use a live `tar` of only `data/` as a complete node backup. Stop the stack for a consistent copy, or use each database’s supported snapshot procedure. Include:
 
-```bash
-crontab -e
-# Add:
-0 3 * * * tar czf /tmp/quip-backup-$(date +\%F).tar.gz /home/deploy/app/data && \
-  s3cmd put /tmp/quip-backup-*.tar.gz s3://my-backups/ && \
-  rm /tmp/quip-backup-*.tar.gz
-```
+- `data/` (miner signing key/config, validator database, session keystore and node identity);
+- `dashboard-data-119/` (dashboard database and indexed files);
+- the `quip-caddy-data` and `quip-caddy-config` named volumes;
+- `.env` and any local Compose/Caddy overrides, which may contain credentials.
+
+Create archives in a private directory, restrict access, and encrypt them **before** uploading to Spaces or another off-host destination. Configure private storage and retention explicitly. Restart services after the consistent snapshot and test a restore on an isolated host before relying on scheduled backups. Never publish signing material or put plaintext archives in a shared temporary directory. Scheduling and storage tooling must preserve these guarantees; this guide does not provide a complete backup implementation.
 
 ### Monitoring
 
