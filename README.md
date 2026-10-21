@@ -4,7 +4,7 @@
 
 > **Upgrading from v0.1?** See [Upgrading from v0.1](#upgrading-from-v01) below — the miner config schema changed, container/image names changed, and the substrate validator now owns p2p. There's a one-time `make updateconfig` step plus a few docker compose differences worth scanning before you bring things up.
 
-Quick-start Docker Compose deployment for Quip Network nodes. It supports CPU and CUDA (GPU) mining, with an optional Substrate-based validator and faucet sidecar. Each profile brings up the telemetry dashboard, which runs Caddy and its own embedded database, for a single-URL monitoring UI with automatic TLS out of the box.
+Quick-start Docker Compose deployment for Quip Network nodes. It supports CPU and CUDA (GPU) mining, with a bundled Substrate-based validator and an optional faucet sidecar. Each profile brings up the telemetry dashboard, which runs Caddy and its own embedded database, for a single-URL monitoring UI with automatic TLS out of the box.
 
 ## Architecture
 
@@ -17,12 +17,12 @@ Internet
   │                                    ├─ /files/*      → indexer data files
   │                                    └─ /*            → dashboard SPA + API
   ├─ 20049/tcp → quip-dashboard (same routes as :443; the canonical Quip API port)
-  └─ 30333/tcp+udp → quip-validator (substrate libp2p, bundled into every profile)
+  └─ 30333/tcp → quip-validator (substrate libp2p, bundled into cpu/cuda profiles; compose also publishes 30333/udp)
 ```
 
 The stack runs three images: the validator, the miner, and the dashboard. The dashboard container runs Caddy, the syslog-ng log collector, and the dashboard backend under one supervisor. It stores its index in an embedded Turso database at `dashboard-data-120/dashboard.db`.
 
-Caddy is the single front door for HTTP/WS traffic; libp2p binds `:30333` directly on the validator container. The miner runs purely as an outbound substrate RPC client (no inbound QUIC, no inbound REST) and is reachable only over the compose network. Substrate RPC is at `/rpc`, faucet at `/api/faucet/*`, miner telemetry at `/api/v1/*`, dashboard SPA at `/`. All four are served on **both** `:443` and `:20049` in TLS mode, or on `:20049` HTTP-only in dev mode. `:80` is used for ACME HTTP-01 challenges and auto-redirects to `:443`.
+Caddy is the single front door for HTTP/WS traffic; libp2p binds `:30333` directly on the validator container. The miner connects outbound to substrate RPC and serves its telemetry REST API on the compose network; it has no public peer/QUIC listener or directly published host port. Substrate RPC is at `/rpc`, faucet at `/api/faucet/*`, miner telemetry at `/api/v1/*`, dashboard SPA at `/`. All four are served on **both** `:443` and `:20049` in TLS mode, or on `:20049` HTTP-only in dev mode. `:80` is used for ACME HTTP-01 challenges and auto-redirects to `:443`.
 
 **Inbound ports** every public deployment should open: `:20049` (Caddy — required for the dashboard/RPC/telemetry surface), `:30333/tcp+udp` (libp2p peer dials — strongly recommended so other validators can connect inbound and your node can be a useful peer), and `:80`+`:443` (Caddy TLS — only if you want HTTPS via HTTP-01 ACME). Without `:30333`, your validator still mines and gossips outbound through the bootnodes, but won't accept inbound peer dials — you become a leaf in the mesh rather than a participating peer.
 
@@ -116,7 +116,7 @@ The v0.2 stack replaces the v0.1 P2P mesh with a substrate validator + RPC-clien
 
 ### 1. Stop and remove the v0.1 containers
 
-The v0.1 container names (`quip-cpu`, `quip-cuda`, `quip-qpu`, `quip-dashboard`, `quip-postgres`, `quip-caddy`) still exist in v0.2 except for `quip-qpu`, so a plain `docker compose down` from the new tree won't necessarily reach them if you've already pulled v0.2. Stop and remove them explicitly first — `|| true` makes this safe to copy/paste even if some containers don't exist on your host:
+The v0.1 container names (`quip-cpu`, `quip-cuda`, `quip-qpu`, `quip-dashboard`, `quip-postgres`, `quip-caddy`) may remain after updating the checkout: the dashboard image now runs Caddy and the log collector itself, and keeps its index in an embedded database instead of Postgres. A plain `docker compose down` from the new tree will not necessarily reach retired services. Stop and remove them explicitly first — `|| true` makes this safe to copy/paste even if some containers don't exist on your host:
 
 ```bash
 docker stop quip-cpu quip-cuda quip-qpu quip-dashboard quip-postgres quip-caddy 2>/dev/null || true
@@ -125,11 +125,13 @@ docker rm   quip-cpu quip-cuda quip-qpu quip-dashboard quip-postgres quip-caddy 
 
 Your data is in bind mounts (`./data/`, `./dashboard-data-120/`) and volumes (`quip-caddy-data`, `quip-caddy-config`, plus `aglais-pgdata` if you have not yet deleted the pre-embedded dashboard's Postgres volume), so removing containers is non-destructive.
 
-### 2. Pull the v0.2 repo
+### 2. Update the deployment checkout
 
 ```bash
-git pull origin v0.2
+git pull --ff-only
 ```
+
+Pull the branch or release you deploy from. Do not merge the obsolete `v0.2` branch into a current checkout. Review local Compose overrides before starting services.
 
 Review `docker-compose.yml` and `env.example` against your local `.env`:
 
@@ -199,7 +201,7 @@ Caddy auto-provisions a Let's Encrypt cert for `QUIP_HOSTNAME` in production mod
 
 For HTTP-01, no extra config — just make sure `:80` is open and `CERT_EMAIL` is set in `.env`. For DNS-01, build a dashboard image with your provider's Caddy plugin compiled in (see [Caddy's DNS challenge docs](https://caddyserver.com/docs/automatic-https#dns-challenge)), and add the appropriate `tls { dns <provider> }` block to the Caddyfile you mount over `/etc/caddy/Caddyfile` in `docker-compose.override.yml`. The plumbing is out of scope for this repo because the credential surface is provider-specific.
 
-### 5. Bring the v0.2 stack up
+### 5. Bring the current stack up
 
 ```bash
 # CPU miner + bundled local validator + dashboard
@@ -228,7 +230,7 @@ Then visit the dashboard at `http://localhost:20049/` (dev) or `https://<your-ho
 
 For hardware SM sharing across miner processes the CUDA miner uses [NVIDIA MPS](https://docs.nvidia.com/deploy/mps/) (Multi-Process Service). MPS is a **host** facility — a control daemon runs on the host and exposes a pipe directory (`/tmp/nvidia-mps`) that the container joins via `ipc:host`. Without it the miner logs `MPS not active in container — using software nonce reduction only` and runs in a degraded fallback; it does **not** fail. MPS is unsupported under WSL2 / Docker Desktop.
 
-`make testnet PROFILE=cuda` starts the host MPS control daemon for you (the `require-mps` target) before bringing the stack up, so SM sharing just works:
+`make testnet PROFILE=cuda` starts the host MPS control daemon for you (the `require-mps` target) before bringing the stack up, on supported hosts; a failure only warns and does not prevent the stack from starting:
 
 ```bash
 make testnet PROFILE=cuda

@@ -8,14 +8,14 @@ If you're an AI agent working on this repo, read this file first. It's the cross
 
 - Make it trivial for an operator to join Aglais, the Quip test network (`make testnet`), or spin up a self-contained dev chain (`make localdev`).
 - Compose all the moving pieces (validator, miner, dashboard) into a single `--profile cpu up -d` flow with no manual chain-state seeding.
-- Provide an in-place v0.1 → v0.2 config migration (`make updateconfig`) so existing operators don't have to hand-edit configs across two breaking schema changes (TOML + `.env`).
+- Provide a backed-up v0.1/v0.2 config migration toward v0.3 (`make updateconfig`). Operators must review public address, backend and funding settings before restart; conversion alone does not guarantee a runnable configuration.
 
 ## Invariants (do not violate)
 
 - **Do not generate or replace authority operator keys.** Authority mnemonics and libp2p identities are provisioned through the upstream validator procedure. Distinguish those keys from ordinary miner keygen: the v0.3 miner entrypoint creates `data/keystore.json` only when absent. Preserve existing keys and never expose mnemonic text.
 - **No secrets in git.** `data/` content (keystores, mnemonics, node keys, signing.json) is gitignored. The `tests/fixtures/v0.1/qpu/data/config.toml` D-Wave token is `DEV-FIXTURE-FAKE-TOKEN-DO-NOT-USE` — never use a real token in fixtures.
 - **Do not tag v0.2.0** in `quip-validator` from this session. That's a coordinated release step.
-- **No direct pushes to `main`.** Work on `v0.2` (or a feature branch). MR !4 is the v0.2 → main integration MR.
+- **No direct pushes to `main`.** Use a feature branch and a reviewed MR. The old `v0.2` integration workflow is historical, not the default branch for new work.
 - **No `Co-Authored-By: Claude` trailers.** This repo follows the global CLAUDE.md commit standard — no LLM attribution in commits.
 - **Use `trash` instead of `rm -rf`** (hook-enforced for `rm -rf`). Falls back to `rm -rf` on hosts without `trash` installed (CI/Linux servers); the macOS workflow expects `trash` for recoverable deletes.
 - **Prefer dedicated tools over Bash.** `Read`/`Edit`/`Write` over `cat`/`sed`/`echo`.
@@ -39,7 +39,7 @@ If you're an AI agent working on this repo, read this file first. It's the cross
 | `scripts/sysctl-tune.sh` | Host kernel tuning (BBR + fq + no slow-start-after-idle). |
 | `scripts/validator-healthcheck.sh` | The validator's docker healthcheck, bind-mounted to `/usr/local/bin/validator-healthcheck`. Reads `system_health` over bash's `/dev/tcp`, because the node image ships no HTTP client. Exits 0 when the node is not major-syncing and either has peers or runs a chain that expects none. The miner and the faucet gate on it with `condition: service_healthy`. |
 | `tests/fixtures/v0.1/{cpu,cuda,qpu,already-v0.2}/data/config.toml` | Trimmed real operator configs used by the converter test suite. |
-| `tests/test_upgrade_config.py` | 34 pytest cases against `scripts/upgrade-config.py`. |
+| `tests/test_upgrade_config.py` | Converter regression suite; collect with pytest for the current case count. |
 | `cron.sh` | Auto-update sidecar (hourly cron) — detects running profiles from container names, pulls + recreates only on digest change. |
 | `Makefile` | Operator entry points: `make testnet`, `make localdev`, `make updateconfig`, etc. |
 | `env.example` | Template for `.env`. Read alongside `docker-compose.yml` to see all defaults. |
@@ -101,7 +101,7 @@ A stale chain spec presents as: validator's libp2p connects fine, but `system_he
 - Imperative mood, ≤72 char subject.
 - Body explains *why*, references the symptom or operator feedback that motivated the change.
 - One logical change per commit. Multi-file changes are fine if they form one coherent shape (e.g., docker-compose.yml + Makefile + README all reflecting a profile rename).
-- `git push origin v0.2` — never to `main`.
+- Push the reviewed feature branch only with owner authorization — never directly to `main`.
 
 ## Operator workflows
 
@@ -123,13 +123,15 @@ The flow on a clean `make testnet` boot:
 
 # v0.1 → v0.2 Migration Reference
 
-This is the comprehensive record of what changed between the v0.1 P2P-mesh node and the v0.2 substrate-validator + RPC-client miner architecture. Operator-facing version of much of this is in [CHANGELOG.md](CHANGELOG.md); this version emphasizes the *why* so future agents understand the constraints.
+**Historical migration reference, with current v0.3 caveats below.** Follow the current README and templates for deployment.
+
+This records what changed between the v0.1 P2P-mesh node and the v0.2 substrate-validator + RPC-client miner architecture. Operator-facing version of much of this is in [CHANGELOG.md](CHANGELOG.md); this version emphasizes the *why* so future agents understand the constraints.
 
 ## The big shift
 
 v0.1 was a P2P mesh of `quip-node` processes. Each node owned its own libp2p stack, served its own TLS-terminated REST + WebSocket surface, and propagated work via QUIC peer connections. Mining proofs flowed peer-to-peer in a gossip overlay.
 
-v0.2 replaces the P2P mesh with a **substrate parachain** (`quip-validator`). Each operator now runs:
+v0.2 replaces the P2P mesh with a **Substrate-based chain** (`quip-validator`). Each operator now runs:
 - a **substrate validator** (`quip-network-node`) that participates in consensus via libp2p `:30333` and serves substrate RPC at `:9944` (Caddy-fronted at `/rpc`)
 - a **miner** (`quip-miner`) that's a *client* of the validator: pure outbound WebSocket RPC, no inbound listeners
 - the **dashboard** (with embedded Caddy), same as v0.1 but reconfigured
@@ -256,7 +258,7 @@ Verify any port from the public internet with `curl https://check.quip.network/c
 | Auto-update | hourly cron via `cron.sh` (detects profiles from container names) | Same — `cron.sh` rewrites itself in v0.2 to drop `validator-cpu`/`validator-cuda` branches and detect `cpu`/`cuda`/`faucet` independently. |
 | Choosing dev vs testnet | dev was *implicit* via auto-loaded `docker-compose.override.yml` (foot-gun) | `make testnet` (default) vs `make localdev` (explicit `-f docker-compose.localdev.yml`). |
 
-## Known footguns (in this v0.2 stack)
+## Known footguns (current stack)
 
 1. **Stale `docker-compose.override.yml` working-copy file.** `git pull` from the v0.2 rename commit (`d5c7ac3`) doesn't delete operator working-copy files. An untracked `docker-compose.override.yml` will still auto-load and override every `docker compose` call to the dev chain. Symptom: validator logs `📋 Chain specification: Development` instead of `Quip Testnet`. Fix: `rm docker-compose.override.yml` on the operator host.
 2. **`rest_port` semantic flip.** v0.1 had operators put any port (commonly 443) for miner-terminated TLS. v0.2 needs `rest_port = 80` so Caddy can proxy. Converter forces 80 + warns; operators editing config by hand can still misconfigure.
