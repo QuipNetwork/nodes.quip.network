@@ -30,7 +30,8 @@
 # Ordered chain endpoints, tried in order and live-rotated on disconnect.
 # Default when unset: both entries below. The first is the validator that
 # docker-compose.yml runs beside the miner; the second is a fallback for a
-# validator reachable on the host network. Leave this alone unless the miner
+# validator reachable in the miner’s own network namespace. In Docker bridge
+# mode, 127.0.0.1 is the miner container, not its host. Leave this alone unless the miner
 # runs on a host with no local validator. Only the first 8 entries reach the
 # on-chain node descriptor. An empty array is honored as written, and the
 # coordinator then exits after funding_timeout_s because every chain read
@@ -91,10 +92,10 @@ public_port = 20050
 # the network view and telemetry display. None of them changes how this process
 # mines.
 #
-# node_name is the display name, and it is the key that decides whether a
-# descriptor is filed at all. Without it the miner works normally but never
-# appears in the network view. `make updateconfig` carries it over from older
-# configs. Limit 64 bytes.
+# node_name is the optional display name. At quip-solver v0.3.6, an
+# omitted or blank value defaults to the miner account’s SS58 address; it
+# does not suppress descriptor filing. Configure public_host/public_port
+# before startup. `make updateconfig` carries the old name over. Limit 64 bytes.
 # node_name = "my-node"
 #
 # node_id defaults to the 64-character lowercase hex of the miner account,
@@ -130,10 +131,11 @@ binary = "quip-cpu-sa"   # or "quip-cpu-gibbs"
 # `cuda` compose profile selects. The keys must sit in the numbered subtable.
 # The coordinator ignores a key written under a bare [cuda], and says nothing.
 #
-# The number is a label, not a device selector. [cuda.1] names the miner
-# `cuda-1` and still runs on GPU 0, because the device index is a command-line
-# flag that the coordinator never passes. A `device` key here is an unknown
-# field. Selecting a GPU needs CUDA_VISIBLE_DEVICES on the container.
+# At quip-solver v0.3.6 the number selects the container-visible CUDA
+# device: [cuda.1] launches cuda-1 with --device 1. Non-numeric indices and
+# duplicate ordinals are rejected. Older builds did not forward the ordinal.
+# CUDA_VISIBLE_DEVICES can restrict/remap the visible list; use indices in
+# that list. A separate `device` TOML key is not the selector.
 # [cuda.0]
 # binary = "quip-cuda-sa"
 # utilization = 100        # governor ceiling, 1-100. See "GPU yielding" below.
@@ -142,7 +144,7 @@ binary = "quip-cpu-sa"   # or "quip-cpu-gibbs"
 # Apple Metal miner, one device. macOS-only, and no container image carries it,
 # so this section does nothing under docker compose. This file documents it
 # because the coordinator accepts [metal] and node-manager runs it on macOS.
-# The Metal device index is command-line only, the same as CUDA above.
+# Metal stays unindexed: [metal.N] is rejected at quip-solver v0.3.6.
 # [metal]
 # binary = "quip-metal-sa"
 # utilization = 100
@@ -326,8 +328,10 @@ data_dir = "/data/attempts"
 #
 # [miner].rest_host and [miner].rest_port configured the REST surface in v0.2.
 # v0.3 replaced them with [dashboard].listen above. The v0.3 coordinator names
-# these keys when it rejects a v0.2 config, so delete them rather than leaving
-# them in place. `make updateconfig` folds them into [dashboard].listen for you.
+# these keys only as a hint when no backend is configured (v0.3.6).
+# The old keys are otherwise ignored; they do not enable REST or themselves
+# reject a valid config. Remove them and configure [dashboard].listen instead.
+# `make updateconfig` performs that migration for you.
 #
 # [miner].node_log came from a v0.1 [global] table and `make updateconfig`
 # promotes it into [miner]. Nothing reads it. Delete it.

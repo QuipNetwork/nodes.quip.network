@@ -48,10 +48,10 @@ services:
     restart: unless-stopped
     profiles:
       - cpu
-    # Restrict visible CPUs so the upstream entrypoint's `num_cpus = $(nproc)`
-    # autodetect writes a polite default instead of saturating the host. Linux
-    # `nproc` reads sched_getaffinity(2), which honors the cgroup cpuset — so
-    # this is what the entrypoint actually sees, unlike `cpus:` (CFS quota).
+    # Restrict the cpu container’s CPU affinity to leave host capacity for
+    # the validator/dashboard. The quip-solver v0.3.6 entrypoint does not rewrite
+    # num_cpus; set [cpu].num_cpus in config.toml for the backend budget.
+    # cpuset changes apply on container recreation, not by deleting config.
     # Operators with dedicated miner hosts override with e.g. QUIP_MINER_CPUSET=0-15.
     cpuset: ${QUIP_MINER_CPUSET:-0}
     # Each SA worker streams samples through a POSIX shared-memory ring

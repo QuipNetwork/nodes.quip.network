@@ -1,7 +1,8 @@
 # quip-coordinator first-run config template.
 #
-# Mirrors docker/config.toml from quip-miner v0.3.1-rc3-aglais-prerelease with
-# two changes: faucet_url points at the Aglais faucet, and [dashboard].listen
+# Derived from the upstream v0.3 template with additional operator notes.
+# Version-specific notes below describe quip-solver v0.3.6.
+# faucet_url points at the Aglais faucet, and [dashboard].listen
 # uses 8086 rather than upstream's 20100 because the dashboard image's Caddy
 # proxies /api/v1/* to quip-miner:8086. Leaving upstream's port here would seed
 # operator with a REST surface Caddy cannot reach. docker-compose.yml mounts
@@ -14,9 +15,9 @@
 # each backend section maps to a downloaded binary (see the image's
 # /usr/local/bin). `binary` selects the sa vs chromatic-gibbs variant.
 #
-# Every key the coordinator and the miners accept is commented out below with
-# a one-line note. config/config.example.toml in this repo carries the full
-# reference: precedence rules, failure behavior, and the traps. Read it before
+# Selected settings are commented out below with a one-line note; this is not
+# an exhaustive schema for every backend version. config/config.example.toml
+# explains precedence, failure behavior, and common traps. Read it before
 # you change anything here that is not obvious.
 #
 # The coordinator reads this file once, at startup. There is no reload signal,
@@ -74,7 +75,7 @@ public_port = 20050
 # The four keys below only populate the on-chain node descriptor, which is what
 # the network view and telemetry display. None of them changes how this process
 # mines.
-# node_name = "my-node"   # without it, NO descriptor is filed at all
+# node_name = "my-node"   # v0.3.6: omitted/blank defaults to the SS58 account
 # node_id = "0f1e..."     # defaults to 64-char hex of the miner account
 # auto_mine = true        # descriptor metadata only
 # log_level = "info"      # ADVERTISED level, not this process's verbosity
@@ -93,7 +94,9 @@ public_port = 20050
 # for that number, so a miner on a chain with a difficulty target never reads
 # it. A wrong `binary` name is abandoned without retry — check the log.
 
-# CPU miner (bundled: quip-cpu-sa, quip-cpu-gibbs).
+# CPU miner (the v0.3.6 image template lists quip-cpu-sa, quip-cpu-gibbs and
+# quip-cpu-sb as production binaries; inspect the selected image for the
+# production and experimental binaries it carries).
 [cpu]
 binary = "quip-cpu-sa"   # or "quip-cpu-gibbs"
 
@@ -105,9 +108,10 @@ binary = "quip-cpu-sa"   # or "quip-cpu-gibbs"
 # is latched at the first job, so a change needs a restart.
 # num_cpus = 6
 
-# NVIDIA CUDA miner. The number is a label, not a device selector: [cuda.1]
-# names the miner `cuda-1` and still runs on GPU 0. Select a GPU with
-# CUDA_VISIBLE_DEVICES on the container.
+# NVIDIA CUDA miner. At quip-solver v0.3.6, [cuda.N] selects
+# container-visible device N and launches cuda-N with --device N. If you
+# restrict CUDA_VISIBLE_DEVICES, ordinals refer to that visible device list.
+# Older coordinator builds did not forward the ordinal; verify your image.
 # [cuda.0]
 # binary = "quip-cuda-sa"
 # utilization = 100        # governor ceiling, 1-100

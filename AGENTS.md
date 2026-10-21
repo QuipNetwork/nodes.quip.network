@@ -159,7 +159,7 @@ Every key that was "miner-as-peer" (P2P, TLS at the miner, gossip, TOFU pinning)
 | `[global].public_host`, `.public_port` | `[miner].public_host`, `.public_port` | Promoted to first-class (was commented in v0.1). |
 | `[global].rest_host`, `.rest_port` | `[dashboard].listen` | v0.2 put these in `[miner]`. v0.3 removed both and serves the REST surface from `[dashboard]`. The value is pinned to `0.0.0.0:8086` because Caddy proxies `/api/v1/*` to `quip-miner:8086`. A v0.1 port such as 443, used when the miner served TLS itself, breaks the Caddy upstream, so the converter carries nothing over and warns. |
 | `[global].log_level`, `.node_log` | `[miner].log_level` | `log_level` promoted. `node_log` carried over by converter but nothing reads it — the miner logs to stdout, and every service except the collector merges into `data/logs/quip-node.log`. |
-| `[global].secret` | dropped | Deterministic-key seed replaced by hybrid sr25519 + ML-DSA-44 keystore at `signer_key`. |
+| `[global].secret` | dropped | Deterministic-key seed replaced by hybrid keystore (current Aglais H4 uses sr25519 + FN-DSA-512) at `signer_key`. |
 | `[global].genesis_config` | dropped | Genesis owned by validator (chain spec baked into binary). |
 | `[global].auto_mine` | dropped | Miner mines unconditionally once connected. |
 | `[global].peer = [...]` | dropped | No P2P mesh. Use `[miner].validators` for substrate RPC failover. |
@@ -170,18 +170,18 @@ Every key that was "miner-as-peer" (P2P, TLS at the miner, gossip, TOFU pinning)
 | `[global].telemetry_enabled`, `.telemetry_dir` | dropped | File-based per-block telemetry replaced by `/api/v1/*` REST surface. |
 | `[telemetry_api]` table | dropped | In-process bearer-token auth gone; access control is deployment-layer (reverse-proxy auth, network policy). |
 | `[miner].validators` | **new, required** | Ordered failover list of substrate WS URLs. Default `["ws://quip-validator:9944", "ws://127.0.0.1:9944"]`, matching the coordinator's own built-in fallback. Writing only the first entry silently removes the loopback fallback. |
-| `[miner].signer_key` | **new, required** | Path to the hybrid sr25519 + ML-DSA-44 keystore. Default `/data/keystore.json`; entrypoint auto-generates on first start. |
+| `[miner].signer_key` | **new, required** | Path to the hybrid keystore (current Aglais H4 uses sr25519 + FN-DSA-512). Default `/data/keystore.json`; entrypoint auto-generates on first start. |
 | `[miner].faucet_url` | **new, optional** | Dev auto-topup. Production: `https://faucet.aglais.quip.network` (converter default). Set empty to opt out. |
-| `[cpu]`, `[gpu]`, `[cuda.N]`, `[nvidia.N]`, `[metal]`, `[modal]`, `[qpu]`, `[dwave]`, `[ibm]`, `[braket]`, `[pasqal]`, `[ionq]`, `[origin]` | **preserved verbatim** | Backend tuning unchanged. Mode selection is now driven by which backend sections are present (`quip-miner resolve-modes` reads the config), not by env vars. |
+| `[cpu]`, `[gpu]`, `[cuda.N]`, `[nvidia.N]`, `[metal]`, `[modal]`, `[qpu]`, `[dwave]`, `[ibm]`, `[braket]`, `[pasqal]`, `[ionq]`, `[origin]` | **preserved verbatim** | Preservation is not validation. The v0.3 coordinator reads `[cpu]`, `[cuda.N]`, `[metal]` and `[dwave]`/`[qpu]`; move legacy GPU settings into supported tables. |
 
 ### v0.2 → v0.3
 
 | Change | Detail |
 |---|---|
-| `[miner].rest_host`, `[miner].rest_port` | **removed**. Replaced by `[dashboard].listen`. The coordinator names both keys verbatim when it rejects a config, so they must be deleted, not left behind. |
+| `[miner].rest_host`, `[miner].rest_port` | Obsolete; use `[dashboard].listen`. At quip-solver v0.3.6 they are ignored, not independently rejected. A no-backend diagnostic may mention them as a migration hint. |
 | `[dashboard]` table | `listen` plus `data_dir`. `listen` must match the dashboard image's Caddyfile, which proxies `/api/v1/*` to `quip-miner:8086`. Upstream's own template says `20100`; this stack uses `8086` and `config/quip-miner.toml` patches it. |
 | backend section | **required**. The coordinator refuses to start without one of `[cpu]`, `[cuda.N]`, `[metal]`, `[dwave]`/`[qpu]`. The converter warns instead of inventing one. |
-| `binary` per backend | Selects the miner variant. The cpu image bundles `quip-cpu-sa` and `quip-cpu-gibbs`. The converter writes `quip-cpu-sa` into a `[cpu]` table that has none. |
+| `binary` per backend | Selects the miner variant. The v0.3.6 image template lists `quip-cpu-sa`, `quip-cpu-gibbs` and `quip-cpu-sb` as production binaries; inspect the selected image for its available binaries. The converter writes `quip-cpu-sa` into a `[cpu]` table that has none. |
 | `[miner].faucet_url` | Repointed at the Aglais faucet when it still names the retired testnet. |
 
 `config/config.example.toml` is the canonical documented example of the v0.3 schema.
@@ -261,7 +261,7 @@ Verify any port from the public internet with `curl https://check.quip.network/c
 ## Known footguns (current stack)
 
 1. **Stale `docker-compose.override.yml` working-copy file.** `git pull` from the v0.2 rename commit (`d5c7ac3`) doesn't delete operator working-copy files. An untracked `docker-compose.override.yml` will still auto-load and override every `docker compose` call to the dev chain. Symptom: validator logs `📋 Chain specification: Development` instead of `Quip Testnet`. Fix: `rm docker-compose.override.yml` on the operator host.
-2. **`rest_port` semantic flip.** v0.1 had operators put any port (commonly 443) for miner-terminated TLS. v0.2 needs `rest_port = 80` so Caddy can proxy. Converter forces 80 + warns; operators editing config by hand can still misconfigure.
+2. **Obsolete REST keys.** v0.3 uses `[dashboard].listen = "0.0.0.0:8086"`. Old `[miner].rest_port` does not configure this listener. Caddy and `QUIP_MINER_REST_URL` must match.
 3. **Chain spec drift.** Genesis hash changes upstream → silent peering failure. Always re-export `chain-specs/aglais-network.json` after pulling a new `quip-validator` image.
 4. **Seed the topology before miners join a fresh testnet.** No miner can submit a proof until sudo seeds `DefaultTopology` via `quip-coordinator seed-chain`.
 5. **Ownership.** Keep the bundled stack on 1000:1000. The miner entrypoint re-owns `data/`; host UID/GID values can conflict with the validator/dashboard. Do not recursively chown a running validator database.
