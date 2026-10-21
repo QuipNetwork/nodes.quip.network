@@ -3,6 +3,11 @@
 # whatever was there — the localdev stack is self-contained and
 # disposable by design.
 #
+# WARNING: make localdev reuses the base stack’s data/ bind mount and key,
+# wipes its validator chains directory, and replaces the miner config. Use
+# only a dedicated disposable checkout/host, never a live operator checkout.
+# The loopback descriptor below does not restrict Docker-published ports.
+#
 # Differences from the image's own /app/config.toml template:
 # faucet_url points at the colocated dev faucet (//Alice funder) instead
 # of the canonical testnet faucet, and public_host is loopback because

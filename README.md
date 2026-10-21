@@ -210,8 +210,8 @@ docker compose --profile cpu up -d
 # CUDA miner + bundled local validator + dashboard
 docker compose --profile cuda up -d
 
-# Layer in the faucet (dev only)
-docker compose --profile cpu --profile faucet up -d
+# For a local dev chain and its dev-funded faucet, use the separate
+# disposable checkout described under "Local dev chain" below.
 ```
 
 Both `cpu` and `cuda` profiles bundle a local substrate validator by default — there's no separate validator profile anymore. The first start pulls the latest images (`quip-solver`, `quip-solver-cuda`, `quip-network-node`, `quip-faucet`, and the dashboard) and auto-generates `data/keystore.json` for the miner if it does not exist yet. The miner self-bootstraps on startup: it funds the new account via the Aglais faucet (`https://faucet.aglais.quip.network`, set as `faucet_url` in the seeded `data/config.toml`) and registers it in the chain's `QuantumPow.Miners` map before it starts producing proofs. Comment out `faucet_url` in `data/config.toml` (and restart) to opt out of faucet-funding if you've pre-funded the account yourself.
@@ -321,7 +321,7 @@ Idempotent. Writes `/etc/sysctl.d/99-quip.conf` and runs `sysctl --system`. Need
 
 ### 5. Start
 
-Two primary profiles are available. Plain `docker compose ...` always boots the **live Quip Testnet** — the dev-chain override is opt-in (see [Local dev chain](#local-dev-chain) below).
+Two primary profiles are available. The base file boots the **live Quip Testnet** unless an operator override changes it — the dev-chain override is opt-in (see [Local dev chain](#local-dev-chain) below).
 
 | Profile | Includes | Notes |
 |---|---|---|
@@ -389,17 +389,18 @@ from another chain. Pass the file, not a preset name.
 
 #### Local dev chain
 
-For experimentation without joining the testnet — `//Alice` as the sole authority + sudo + faucet funder. Two ways:
+Use a **dedicated disposable checkout and host** for local development, not your live operator checkout. `make localdev` is destructive: it stops both Compose projects, wipes `data/aglais-120-chain-db/chains` (including its chain keystore), and replaces `data/config.toml`. It retains and reuses other files under `data/`, including the miner keystore. Back up anything you need before using it.
 
 ```bash
-make localdev                           # full flow: wipe + start + seed topology + bootstrap miner
-# or
-docker compose -f docker-compose.yml -f docker-compose.localdev.yml --profile cpu up -d
+# In the disposable checkout, with .env already configured:
+make localdev
 ```
 
-The opt-in `docker-compose.localdev.yml` swaps the validator command to `--chain=dev` and pulls `quip-faucet` into the `cpu`/`cuda` profiles; `make localdev` also copies `config/localdev.<profile>.toml` to `data/config.toml` so the miner's `faucet_url` points at the local faucet. **It is not auto-loaded** — the filename was deliberately moved off the magic `docker-compose.override.yml` to keep plain `docker compose` invocations on the testnet path. If you previously relied on the override auto-applying, switch to `make localdev` or pass the explicit `-f` flags.
+This uses `//Alice` as the sole dev authority, sudo and faucet funder; resolves image tags; starts the validator/dashboard/faucet; seeds the topology; then starts mining. The explicit `docker compose -p quip-localdev -f docker-compose.yml -f docker-compose.localdev.yml ...` form selects the dev project, but is **not an equivalent first-run shortcut**: it does not prepare the miner config, clear an incompatible database, or seed topology.
 
-**Monitor your node at [http://localhost:20049/](http://localhost:20049/)** — or `https://<QUIP_HOSTNAME>/` (and `:20049`) when running on a remote machine with TLS.
+The override is opt-in and is not auto-loaded. Container names, certificate volumes and dashboard data are namespaced, but miner and validator bind mounts and host ports are still shared with the base stack. Namespacing does not make the stacks safe to run together from one checkout. The dev validator enables unsafe RPC and Caddy forwards `/rpc` on published interfaces: do not expose this disposable stack to an untrusted network. `QUIP_HOSTNAME=:20049` means HTTP-only, not loopback-only.
+
+**Monitor your node at [http://localhost:20049/](http://localhost:20049/)** — or `https://<your-hostname>/` (and `:20049`) when running on a remote machine with TLS.
 
 `cron.sh` detects running testnet containers (`quip-cpu` or `quip-cuda`, plus optional `quip-faucet`) and preserves those profiles. It deliberately ignores `-localdev` containers; run only one miner profile per stack.
 
@@ -520,17 +521,17 @@ Verify afterwards that `QuantumPow.DefaultTopology` reads back `0x909c…6971`. 
 
 #### Local development and private networks
 
-For a self-contained dev chain, use `make localdev`. It runs the validator on the image's built-in `--chain=dev` preset, so it always matches the pinned image (see [Local dev chain](#local-dev-chain)).
+For a self-contained dev chain, use `make localdev`. It runs the validator on the image's built-in `--chain=dev` preset, so its dev genesis comes from the selected image (see [Local dev chain](#local-dev-chain)).
 
 To join a private network with its own spec, point `QUIP_CHAIN_SPEC` in `.env` at that file. To add bootnodes, append `--bootnodes=<multiaddr>` entries to the validator `command:` via a `docker-compose.override.yml` (compose cannot split one env var into multiple argv tokens, so there is no env knob for this).
 
 ### Faucet
 
-The `faucet` profile adds a small HTTP service that signs `Balances.transferKeepAlive` extrinsics from a funded URI-derived account. **Currently dev-only**: the funder is one of `//Alice`, `//Bob`, or `//Alice//stash` and must be funded at genesis on the chain you are running against. Real-keystore support is on the roadmap (see https://gitlab.com/quip.network/faucet). A faucet-only stack (`--profile faucet` with no `cpu` or `cuda` profile) also brings up the dashboard container, which binds ports `80`, `443`, and `20049`.
+The `faucet` profile adds a small HTTP service. Its `/request` endpoint mints with a signed `FaucetOps.mint`, which the runtime accepts only from the `FaucetOps.Authority` account while the faucet is enabled: the faucet reads both at startup and exits if the funder is not that account or the faucet is not enabled. The bundled configuration is intended for a dev chain, whose genesis makes the default funder, `//Alice`, the faucet authority and enables the faucet. The funder can be a URI such as `//Alice`, a raw seed or a mnemonic; see the [faucet documentation](https://gitlab.com/quip.network/faucet) before any other deployment. A faucet-only stack (`--profile faucet` with no `cpu` or `cuda` profile) also brings up the dashboard container, which binds ports `80`, `443`, and `20049`.
 
 ```bash
-# Activate alongside any validator profile (one or both):
-docker compose --profile cpu --profile faucet up -d
+# Start the dev-funded faucet as part of the disposable localdev stack:
+make localdev
 ```
 
 HTTP API (through Caddy):
@@ -539,10 +540,10 @@ HTTP API (through Caddy):
 # Request funds for an address
 curl -fsSL -H 'Content-Type: application/json' \
      -d '{"dest":"<ss58-or-0x-hex>","amount":1000000000000000}' \
-     https://<QUIP_HOSTNAME>/api/faucet/request
+     https://<your-hostname>/api/faucet/request
 
 # Health check
-curl -fsSL https://<QUIP_HOSTNAME>/api/faucet/health
+curl -fsSL https://<your-hostname>/api/faucet/health
 ```
 
 - `amount` is in plancks (smallest balance unit). Default 1000 UNIT on 12-decimal chains. Optional in the request body.

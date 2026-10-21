@@ -5,11 +5,16 @@
 # `docker compose --profile cpu up -d` boots the live Quip Testnet. Pass
 # this file explicitly to switch to the dev chain:
 #
-#     docker compose -f docker-compose.yml -f docker-compose.localdev.yml \
+#     docker compose -p quip-localdev -f docker-compose.yml -f docker-compose.localdev.yml \
 #         --profile cpu up -d
 #
 # Or just run `make localdev`, which wraps the same invocation plus the
-# topology seeding step (the miner self-bootstraps on startup).
+# topology seeding step (the miner self-bootstraps on startup). WARNING:
+# make localdev also stops both projects, wipes data/aglais-120-chain-db/chains
+# and replaces data/config.toml. Use a dedicated disposable checkout/host.
+# The explicit Compose command alone does not do that preparation or seeding.
+# Miner/validator data bind mounts and host ports remain shared with base.
+# Unsafe dev RPC is public through Caddy unless the host network blocks it.
 #
 # This whole stack is namespaced: `make localdev` runs it under the
 # `-p quip-localdev` project, and every service below gets a `-localdev`
@@ -33,7 +38,7 @@
 #   3. Seed the dimer1200 family topology on the zephyr-z12t4-live graph,
 #      with its difficulty and energy band, through a //Alice Foundation
 #      motion (one-shot; //Alice is the sole Foundation member on `dev`):
-#        docker compose -f docker-compose.yml -f docker-compose.localdev.yml \
+#        docker compose -p quip-localdev -f docker-compose.yml -f docker-compose.localdev.yml \
 #          --profile cpu run --rm \
 #          --entrypoint quip-coordinator cpu seed-chain \
 #          --validator ws://quip-validator:9944 --sudo-key //Alice

@@ -25,7 +25,7 @@ If you're an AI agent working on this repo, read this file first. It's the cross
 | Path | Purpose |
 |---|---|
 | `docker-compose.yml` | Canonical stack — Aglais (the Quip test network) by default. Validator bundled into `cpu`/`cuda` profiles. |
-| `docker-compose.localdev.yml` | **Opt-in only.** Layered on top of base via `make localdev` or explicit `-f` flags. Flips validator to `--chain=dev`, adds `quip-faucet` sidecar, and **namespaces the whole stack** — every service gets a `-localdev` `container_name` and the volumes get a `quip-localdev-` prefix, run under the `-p quip-localdev` project, so it coexists with a live testnet stack instead of colliding over the fixed global names (`quip-dashboard`, `quip-validator`, …) in the base file. Was previously `docker-compose.override.yml` — see migration notes below. |
+| `docker-compose.localdev.yml` | **Opt-in, disposable deployments only.** Uses `-p quip-localdev`, dev authority/faucet and namespaced containers/dashboard state. Miner and validator `data/` bind mounts and host ports remain shared with the base stack. `make localdev` stops both projects, wipes chain state/keys and replaces miner config. Namespacing does not make it coexist safely with testnet. |
 | Dashboard image | Runs Caddy (routes `/rpc` → `quip-validator:9944`, `/api/faucet/*` → `quip-faucet:8087`, `/api/v1/*` → `quip-miner:8086`, `/files/*` and `/` → dashboard), syslog-ng on 5514/udp, and the Turso index. Its Caddyfile is `deploy/Caddyfile` in dashboard.quip.network. |
 | `config/quip-miner.toml` | Miner first-run config template, mounted over the image's `/app/config.toml` in the `cpu`/`cuda` services. Mirrors upstream `docker/config.toml` with `faucet_url` set to the Aglais faucet; the upstream template still names the retired faucet. Drop the mount when upstream catches up. |
 | `config/localdev.{cpu,cuda}.toml` | Localdev miner configs (colocated dev faucet). `make localdev` copies the profile's variant to `data/config.toml` before bringing the stack up. |
@@ -59,7 +59,7 @@ docker compose -f docker-compose.yml -f docker-compose.localdev.yml --profile cp
 
 Profile membership changes (services moving between `cpu`/`cuda`/`faucet`) need to be cross-checked against `cron.sh` `detect_profile()` — the auto-update logic infers profiles from running container names (`^quip-cpu$`/`^quip-cuda$`/`^quip-faucet$`). That matches the **testnet** names only: localdev's `-localdev`-suffixed containers are intentionally excluded, so the hourly cron never recreates a dev stack as testnet.
 
-When adding a service to the base file, also add a `-localdev` `container_name` override (and any named volume) to `docker-compose.localdev.yml` — otherwise the new service reuses the fixed global name and breaks coexistence with a running testnet stack. Validate every service is namespaced:
+When adding a service to the base file, also add a `-localdev` `container_name` override (and any named volume) to `docker-compose.localdev.yml` — otherwise the new service reuses the fixed global name and creates a name collision. This does not solve the remaining shared-data and host-port conflicts. Validate every service is namespaced:
 
 ```bash
 docker compose -p quip-localdev -f docker-compose.yml -f docker-compose.localdev.yml --profile cpu config \
@@ -70,7 +70,7 @@ Every line should end in `-localdev`.
 
 ### Adding a Make target
 
-Prefer thin wrappers over `docker compose` invocations. `PROFILE` is parameterized (`?= cpu`). Use `COMPOSE` for testnet (plain `docker compose`) or `COMPOSE_LOCALDEV` for localdev (`docker compose -p quip-localdev -f docker-compose.yml -f docker-compose.localdev.yml` — the distinct `-p` project name is what isolates the dev stack). Don't auto-load any `docker-compose.override.yml` — the rename was deliberate, see migration notes.
+Prefer thin wrappers over `docker compose` invocations. `PROFILE` is parameterized (`?= cpu`). Use `COMPOSE` for testnet (plain `docker compose`) or `COMPOSE_LOCALDEV` for localdev (`docker compose -p quip-localdev -f docker-compose.yml -f docker-compose.localdev.yml` — the distinct project name isolates Compose project membership, not host data or ports). Don't auto-load any `docker-compose.override.yml` — the rename was deliberate, see migration notes.
 
 Because testnet (default project) and localdev (`-p quip-localdev`) are now separate projects, any teardown target must hit **both** — `make down` runs `docker compose down` once per project. `PROFILE=cuda` testnet boots also depend on `require-mps` (see the GPU/MPS note below); it's a no-op for `PROFILE=cpu`.
 
@@ -107,7 +107,7 @@ A stale chain spec presents as: validator's libp2p connects fine, but `system_he
 
 ```
 make testnet     →  (PROFILE=cuda: start host MPS daemon) docker compose --profile cpu up -d   (live testnet)
-make localdev    →  docker compose -p quip-localdev -f docker-compose.yml -f docker-compose.localdev.yml --profile cpu up -d   (dev chain, own namespace)
+make localdev    →  stop BOTH projects + wipe shared chain/keys + replace config + start/seed dev stack (disposable checkout/host only)
 make updateconfig → python3 scripts/upgrade-config.py data                          (v0.1/v0.2 → v0.3; review required)
 make down        →  tear down BOTH projects (testnet default + quip-localdev)
 make clean       →  down + wipe chain + drop aglais-pgdata + quip-localdev-pgdata volumes + wipe dashboard-data-120 + dashboard-data-localdev   (destructive)
@@ -267,7 +267,7 @@ Verify any port from the public internet with `curl https://check.quip.network/c
 5. **Ownership.** Keep the bundled stack on 1000:1000. The miner entrypoint re-owns `data/`; host UID/GID values can conflict with the validator/dashboard. Do not recursively chown a running validator database.
 6. **QPU mode selection is now config-driven** (post upstream entrypoint rework). The image's entrypoint calls `quip-miner resolve-modes --config /data/config.toml` and spawns one `quip-miner <mode>` child per resolved backend. Earlier guidance about needing `QUIP_MODE=qpu` env var no longer applies — uncommenting `[qpu]` + `[dwave]` in the config is sufficient (plus `DWAVE_API_TOKEN`, and `DWAVE_API_SOLVER` on a real QPU, in `.env`). Credentials are never read from `config.toml`: the `[dwave]` table accepts budget and anneal keys only.
 7. **NVIDIA MPS is host-side.** The `MPS not active in container` miner log means no host MPS daemon, not an image defect. `make testnet PROFILE=cuda` starts it (`require-mps`); raw `docker compose --profile cuda up -d` does not — start `nvidia-cuda-mps-control -d` (likely as root) yourself first, or accept the software-nonce fallback. Unsupported under WSL2 / Docker Desktop. See the GPU/MPS working-conventions note.
-8. **Testnet and localdev are separate compose projects.** localdev runs under `-p quip-localdev` with `-localdev` container names; a single `docker compose down` only reaches one project. Use `make down` (hits both). Namespacing fixes *name* collisions, not *host-port* collisions — running both stacks at once still contends for `:80`/`:443`/`:20049`/`:30333`.
+8. **Testnet and localdev are not state-isolated.** They have separate Compose projects/container names, but share miner/validator bind mounts and host ports. `make localdev` stops both projects, wipes shared chain state/keys and replaces the config. Use a disposable checkout/host and block untrusted access to dev unsafe RPC.
 
 ## See also
 

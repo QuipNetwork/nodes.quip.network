@@ -21,7 +21,9 @@ COMPOSE          := docker compose
 # Opt-in stack with the dev-chain override layered on top. Runs under its own
 # `-p quip-localdev` project so its namespaced containers/volumes (see the
 # container_name/volume overrides in docker-compose.localdev.yml) never collide
-# with a live `make testnet` stack over the fixed global names in the base file.
+# with testnet by name. This does NOT isolate host ports or data/ bind mounts.
+# make localdev stops both projects, wipes chain state and replaces miner config;
+# use a dedicated disposable checkout/host, not a live operator checkout.
 COMPOSE_LOCALDEV := docker compose -p quip-localdev -f docker-compose.yml -f docker-compose.localdev.yml
 # Localdev resolves the newest published tag per image at run time. CI does not
 # move `latest` for rc builds, so tracking it silently holds localdev on an old
@@ -45,6 +47,8 @@ help:
 	@echo "  make localdev          Wipe chain, bring up self-contained dev stack"
 	@echo "                         (validator on --chain=dev, faucet, seeded topology,"
 	@echo "                          registered miner, dashboard)"
+	@echo "                         DESTRUCTIVE: stops testnet, wipes chain keys/database,"
+	@echo "                         replaces config. Use a disposable checkout/host."
 	@echo "  make localdev-check    Wait for the dev chain's first qblock (fails after"
 	@echo "                         QBLOCK_TIMEOUT=$(QBLOCK_TIMEOUT) s); localdev runs it last"
 	@echo "  make updateconfig      Migrate v0.1/v0.2 config toward v0.3; review before boot."
