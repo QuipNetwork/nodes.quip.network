@@ -66,7 +66,9 @@ The base compose stack runs the validator with stock flags. Bootnode operators n
 
 Use this procedure only for an authorized authority slot, such as a bootnode: running `--validator` does not by itself put an account in the validator set. A new validator joins through the runtime 119 onboarding flow in the developers.quip.network guide [Run A Validator (TestNet)](https://developers.quip.network/docs/nodes/run-a-validator-testnet) instead: owner-bound session keys, a bond, and Foundation approval.
 
-After the validator's first boot, insert hybrid BABE and GRANDPA keys derived from the operator's session mnemonic. The Aglais genesis pins the rotated H4/H2 (FN-DSA-512) public keys that each operator derived from the existing mnemonic. The keystore lives under the base path, so keys inserted for an earlier genesis are not visible to the new validator: insert them again. Procedure from [`quip-validator/docs/testnet-keys.md`](https://gitlab.com/quip.network/quip-validator/-/blob/main/docs/testnet-keys.md), executed inside the validator container so the keystore mount picks them up:
+After the validator's first boot, insert hybrid BABE and GRANDPA keys derived from the operator's session mnemonic. The Aglais genesis pins the rotated H4/H2 (FN-DSA-512) public keys that each operator derived from the existing mnemonic. The keystore lives under the base path, so keys inserted for an earlier genesis are not visible to the new validator: insert them again.
+
+Stage the already-derived session mnemonic as a permission-restricted file at `/data/session-mnemonic` inside the validator (host path `data/aglais-119-chain-db/session-mnemonic`). Keep it out of git, shell history and command arguments. The commands below pass only its path; remove the file after the keys are inserted, and keep the offline recovery copy. Procedure from [`quip-validator/docs/testnet-keys.md`](https://gitlab.com/quip.network/quip-validator/-/blob/main/docs/testnet-keys.md), executed inside the validator container so the keystore mount picks them up:
 
 ```bash
 docker compose exec quip-validator \
@@ -74,17 +76,17 @@ docker compose exec quip-validator \
     --base-path /data \
     --chain /etc/quip/chain-spec.json \
     --scheme hybrid-babe-h444 \
-    --suri "<bip39-mnemonic-here>"
+    --suri /data/session-mnemonic
 
 docker compose exec quip-validator \
   quip-network-node insert-hybrid-key \
     --base-path /data \
     --chain /etc/quip/chain-spec.json \
     --scheme hybrid-grandpa-h244 \
-    --suri "<bip39-mnemonic-here>"
+    --suri /data/session-mnemonic
 ```
 
-`insert-hybrid-key` derives the key-type id from the scheme (`babe` for H444, `gran` for H244). `--suri` also accepts the path of a file that holds the mnemonic. The stock `key insert --scheme sr25519` and `--scheme ed25519` commands produce pre-Aglais keys that the runtime 119 genesis does not accept.
+`insert-hybrid-key` derives the key-type id from the scheme (`babe` for H444, `gran` for H244). `--suri` also accepts the path of a file that holds the mnemonic. The stock `key insert --scheme sr25519` and `--scheme ed25519` commands produce pre-Aglais keys that do not match the Aglais hybrid authority keys.
 
 Restart the validator after inserting both keys:
 
@@ -94,7 +96,7 @@ docker compose --profile cpu restart quip-validator
 
 The session keys are then visible via `author_hasSessionKeys` over RPC.
 
-> ⚠️ The mnemonic is sensitive material. Use a single shell session, do not echo it, and do not let it land in shell history.
+> ⚠️ The mnemonic and generated keystore are sensitive. Do not paste mnemonic text into `--suri`: even with shell history disabled, command arguments can expose it. Use a protected file and follow the upstream operator key-handling procedure.
 
 ## Ports recap
 
