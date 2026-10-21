@@ -609,7 +609,7 @@ def _backfill_faucet(lines, bounds, miner, env_vals, notes, warnings):
         warnings.append(
             ".env had QUIP_FAUCET_URL= (auto-fund opt-out); leaving faucet_url "
             "unset. NOTE: a re-run of this converter would add the testnet "
-            "default — keep faucet_url absent manually if you re-run."
+            'default — set [miner].faucet_url = "" before any re-run to preserve opt-out.'
         )
         return []
     url = env_vals.get("QUIP_FAUCET_URL") or FAUCET_TESTNET_URL

@@ -192,6 +192,8 @@ For an existing **`[miner]` config**, the native converter can harvest `QUIP_VAL
 
 On the native v0.1 path, `.env` migration backs up to `.env.v0.1_backup`, removes `QUIP_NODE_URL`/`QUIP_NODE_TOKEN`, and adds a commented `QUIP_VALIDATOR_RPC_URLS` placeholder. The Docker path requires that cleanup by hand. The script’s `--no-env-file` option skips both reading and migrating `.env`; `--env-file PATH` chooses a different file.
 
+**Preserve an auto-funding opt-out with `faucet_url = ""`.** Put it in an existing `[miner]` table before conversion, or in the generated table immediately after v0.1 conversion, before any startup or second conversion. A native backfill with `QUIP_FAUCET_URL=` leaves the TOML key absent and strips the env variable; a second run then inserts the Aglais faucet. The Docker fallback cannot see that env opt-out even on its first run. An explicit empty TOML value survives repeated conversion and disables auto-funding; the account must be funded separately.
+
 [`config/config.example.toml`](config/config.example.toml) documents the current schema. Migration is not a guarantee that every legacy backend option remains supported.
 
 ### 4. Decide on the ACME challenge type
@@ -218,7 +220,7 @@ docker compose --profile cuda up -d
 # disposable checkout described under "Local dev chain" below.
 ```
 
-Both `cpu` and `cuda` profiles bundle a local substrate validator by default — there's no separate validator profile anymore. The first start pulls the latest images (`quip-solver`, `quip-solver-cuda`, `quip-network-node`, `quip-faucet`, and the dashboard) and auto-generates `data/keystore.json` for the miner if it does not exist yet. The miner self-bootstraps on startup: it funds the new account via the Aglais faucet (`https://faucet.aglais.quip.network`, set as `faucet_url` in the seeded `data/config.toml`) and registers it in the chain's `QuantumPow.Miners` map before it starts producing proofs. Comment out `faucet_url` in `data/config.toml` (and restart) to opt out of faucet-funding if you've pre-funded the account yourself.
+Both `cpu` and `cuda` profiles bundle a local substrate validator by default — there's no separate validator profile anymore. The first start pulls the images of the profiles you start, at the `CHANNEL` tag or a per-image tag variable, and auto-generates `data/keystore.json` for the miner if it does not exist yet. The miner self-bootstraps on startup: it funds the new account via the Aglais faucet (`https://faucet.aglais.quip.network`, set as `faucet_url` in the seeded `data/config.toml`) and registers it in the chain's `QuantumPow.Miners` map before it starts producing proofs. Set `[miner].faucet_url = ""` in `data/config.toml` (and restart) to opt out if you have funded the account yourself. Keeping the explicit empty value also preserves the opt-out across converter runs.
 
 Check it came up cleanly:
 

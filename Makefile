@@ -170,7 +170,9 @@ localdev: require-env down clean-chain
 # keys that no longer have a consumer (substrate validator owns p2p now),
 # and preserves the backend tables ([cpu], [gpu], [cuda.N], [qpu], [dwave],
 # ...) verbatim. The original data/ contents are moved into
-# data/.v0.1_backup/ so nothing is lost. Idempotent on already-v0.2 dirs.
+# data/.v0.1_backup/ so nothing is lost. Existing [miner] configs are
+# backfilled too. An explicit faucet_url = "" preserves auto-funding opt-out;
+# an absent key can gain the default on a later run. See README migration notes.
 updateconfig:
 	@test -d "$(DATA)" || { echo "error: $(DATA) is not a directory. Override with DATA=path/to/data."; exit 1; }
 	python3 scripts/upgrade-config.py "$(DATA)"
