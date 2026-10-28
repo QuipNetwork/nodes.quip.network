@@ -522,7 +522,7 @@ Keep the committed spec across ordinary image and runtime upgrades: a runtime up
 
 #### Authorities
 
-Genesis authorities, sudo, and the full set-keys procedure live in [`quip-validator/docs/genesis-quip-testnet.md`](https://gitlab.com/quip.network/quip-validator/-/blob/main/docs/genesis-quip-testnet.md). Operator key handling is documented in [`quip-validator/docs/testnet-keys.md`](https://gitlab.com/quip.network/quip-validator/-/blob/main/docs/testnet-keys.md).
+Genesis authorities and sudo are committed in [`quip-validator/runtime/src/genesis_config_presets.rs`](https://gitlab.com/quip.network/quip-validator/-/blob/main/runtime/src/genesis_config_presets.rs), and operator keys are derived with [`quip-validator/scripts/derive-operator-keys.sh`](https://gitlab.com/quip.network/quip-validator/-/blob/main/scripts/derive-operator-keys.sh). The bootnode key-insertion steps are in [docs/testnet-deployment.md](docs/testnet-deployment.md#session-keys-babe--grandpa).
 
 #### Seeding the mining topology
 
