@@ -32,11 +32,11 @@ DNS is operator-managed; this repo does not provision A records.
 
 Each bootnode operator holds the private libp2p node key whose peer id is embedded in the chain spec. Each operator generates the key for its slot offline with [`quip-validator/scripts/derive-operator-keys.sh`](https://gitlab.com/quip.network/quip-validator/-/blob/main/scripts/derive-operator-keys.sh) and shares only the public bundle with the release coordinator.
 
-On the host, place the key at `./data/aglais-120-chain-db/node-key`, which is `/data/node-key` inside the validator container (the directory is gitignored). Pass it with the `--node-key-file` flag. The peer ids stay the same across Aglais relaunches, so copy the key from the old base path:
+On the host, place the key at `./data/aglais-120-chain-db/node-key`, which is `/data/node-key` inside the validator container (the directory is gitignored). Pass it with the `--node-key-file` flag. The peer ids stay the same across Aglais relaunches, so copy the key from the previous base path, `data/aglais-119-chain-db` (or `data/aglais-chain-db` on a host that skipped the October relaunch). `cp -n` leaves a key that is already in place untouched:
 
 ```bash
 mkdir -p data/aglais-120-chain-db
-cp data/aglais-chain-db/node-key data/aglais-120-chain-db/node-key
+cp -n data/aglais-119-chain-db/node-key data/aglais-120-chain-db/node-key
 ```
 
 ```bash
