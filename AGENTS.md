@@ -240,12 +240,12 @@ Verify any port from the public internet with `curl https://check.quip.network/c
 - You must set `QuantumPow.DefaultTopology` on chain before any miner can submit a proof. The v0.3 coordinator does not exit. It logs `feeder: chain has no mining snapshot (no registered/mineable topology); staging nothing`.
 - `quip-coordinator seed-chain` is the operator tool for this on runtime 120 and later. It registers the dimer1200 family topology (`quip/twisted-ice-dimer` revision 1, solver-core recipe `x-w62-p1200`) on the embedded `zephyr-z12t4-live` graph, the 2026-09-21 hardware snapshot with 4,575 nodes and 41,474 edges. In the same Foundation motion it sets the difficulty (`min_solutions = 1`, `max_energy_milli = -4_850_000`, `min_diversity_milli = 0`) and the energy band (-5,100,000 to -4,800,000 milli), whitelists the topology, and makes it the default. Runtime 120 has no `Sudo`; the motion has threshold 1, so it executes at once only when the signer is the sole Foundation member, as `//Alice` is on `--chain=dev`. Pass `--sudo-key` with a dev URI, a BIP39 mnemonic, a 32-byte hex master seed, or a keystore path, or `--mnemonic-file` with a path to a BIP39 phrase. It refuses runtime 119.
 - A family round sends the miner a salt lease, not an explicit problem: the solver session regenerates each instance from the descriptor and the nonce. From quip-solver-core 0.0.15 every SDK solver generates every registered family on its default session path, so stock SA binaries mine dimer1200. `quip-cpu-otsuka`, `quip-cuda-otsuka`, and `quip-metal-otsuka` run the Otsuka cluster kernel on it and reach much lower energies; the localdev configs select them.
-- Runtime 120 has no `Sudo`: Root actions on Aglais go through a council motion (see the README's seeding section). The faucet signs as the account stored in `FaucetOps.Authority`; read it from chain state.
+- Runtime 120 has no `Sudo`: Root actions on Aglais go through a council motion (see the README's seeding section). The faucet's funder must be the account stored in `FaucetOps.Authority`: it signs `FaucetOps.mint` to top up the faucet's base wallet, which sends the user transfers. Read the authority from chain state.
 
 ## Faucet
 
 - v0.1: not present.
-- Aglais: `https://faucet.aglais.quip.network` (a separate Docker host running the `quip-faucet` image with operator-1 as the funder). Public; rate-limited per destination.
+- Aglais: `https://faucet.aglais.quip.network` (a separate Docker host running the `quip-faucet` image; its funder is the `FaucetOps.Authority` account, which was operator-1 at genesis and has changed since). Public; rate-limited per destination.
 - v0.2 localdev: `quip-faucet` sidecar in the localdev override, running `//Alice` as the funder. Pre-funded at genesis.
 - The miner auto-calls the faucet on first boot if `[miner].faucet_url` is set in `data/config.toml` — the miner self-bootstraps, no manual step (or separate bootstrap container) required.
 
