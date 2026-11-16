@@ -7,8 +7,8 @@
 # stale state, such as an outdated balance and a mining snapshot from a round
 # that has already ended, and the faucet submits its mints against that stale
 # state. The coordinator also
-# waits for the sync on its own. Aglais's genesis runtime (spec 119) already
-# exposes QuantumPowApi v2, the coordinator's minimum, so its runtime check
+# waits for the sync on its own. Aglais's genesis runtime (spec 120) exposes
+# QuantumPowApi v3, above the coordinator's minimum of v2, so its runtime check
 # passes during the sync.
 #
 # The node ships no HTTP client (no curl, no wget), so this speaks JSON-RPC over

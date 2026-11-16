@@ -52,10 +52,10 @@ git pull
 docker compose --profile cpu up -d   # or: make testnet PROFILE=cpu
 ```
 
-`up -d` creates both directories and syncs the new chain from genesis, see [Initial sync](#initial-sync). The old `data/aglais-chain-db` and `dashboard-data` stay in place and nothing reads them. Delete them once the new node has synced:
+`up -d` creates both directories and syncs the new chain from genesis, see [Initial sync](#initial-sync). The spec-119 chain's `data/aglais-119-chain-db` and `dashboard-data-119` stay in place, as do `data/aglais-chain-db` and `dashboard-data` from before October if the host is older, and nothing reads them. Delete them once the new node has synced:
 
 ```bash
-trash data/aglais-chain-db dashboard-data   # or: rm -rf data/aglais-chain-db dashboard-data
+trash data/aglais-119-chain-db dashboard-data-119   # or: rm -rf data/aglais-119-chain-db dashboard-data-119
 ```
 
 ## Upgrading to Aglais
@@ -175,7 +175,7 @@ python3 scripts/upgrade-config.py data
 Defaults to `./data`; override with `DATA=/path/to/data`. The converter:
 - moves every entry in `data/` (including your old `config.toml`) into `data/.v0.1_backup/`
 - writes a fresh `data/config.toml` in v0.3 shape, carrying over `node_name`, `public_host`, `public_port`, `log_level`, `node_log` and preserving backend tables (`[cpu]`, `[gpu]`, `[cuda.N]`, `[qpu]`, `[dwave]`, …) verbatim
-- moves the REST surface into `[dashboard]`. At quip-solver `v0.3.6`, the old `[miner].rest_host` and `[miner].rest_port` keys are ignored, not independently rejected. A missing backend causes rejection and may produce a diagnostic mentioning those old keys. The converter pins `listen` to `0.0.0.0:8086` because the dashboard image's Caddyfile proxies `/api/v1/*` to `quip-miner:8086`. It carries no v0.1 value over: those deployments often set `rest_port = 443` so the miner served TLS itself, which leaves Caddy's upstream unreachable
+- moves the REST surface into `[dashboard]`. At quip-solver `v0.3.8`, the old `[miner].rest_host` and `[miner].rest_port` keys are ignored, not independently rejected. A missing backend causes rejection and may produce a diagnostic mentioning those old keys. The converter pins `listen` to `0.0.0.0:8086` because the dashboard image's Caddyfile proxies `/api/v1/*` to `quip-miner:8086`. It carries no v0.1 value over: those deployments often set `rest_port = 443` so the miner served TLS itself, which leaves Caddy's upstream unreachable
 - adds `binary = "quip-cpu-sa"` to a `[cpu]` table that has none. v0.3 selects the miner variant with this key
 - warns when a QPU (`[dwave]`/`[qpu]`) is the only backend. A QPU rejects every job while its access-time budget is spent, and the coordinator drops a rejected job when nothing else can take it, so such a node mines nothing between refills. Adding `[cpu]` absorbs the rejections
 - warns when the config names no mining backend at all. v0.3 refuses to start without one of `[cpu]`, `[cuda.N]`, `[metal]`, `[dwave]`/`[qpu]`, and the converter reports this rather than choosing your hardware for you
@@ -311,7 +311,7 @@ Keep `PUID` and `PGID` unset, or set both to `1000`, for the bundled stack. The 
 > **macOS (Docker Desktop):** leave `PUID`/`PGID` unset; do not copy your host uid/gid into them. On macOS your user's gid is usually 20 (`staff`), which already exists inside the validator image, so the validator exits with `groupmod: GID '20' already exists`. In testing on Docker Desktop for macOS (arm64), files the containers wrote under `./data/` showed as owned by the macOS user, so the 1000 defaults still left them editable. Docker Desktop also could not chown the socket the dashboard leaves at `dashboard-data-119/syslog-ng/control`, so while that socket was left over from an earlier run, the dashboard failed to start with `chown: changing ownership of '/data/syslog-ng/control': Invalid argument`. That included Docker's automatic restart when the dashboard exited on its own, which left it in a restart loop. Remove that file before you start the stack again, or while the dashboard is looping:
 >
 > ```bash
-> rm -f dashboard-data-119/syslog-ng/control
+> rm -f dashboard-data-120/syslog-ng/control
 > ```
 
 > **Note:** `.env` is docker compose's interpolation source, not a blanket container env file. A variable only reaches a container when `docker-compose.yml` explicitly wires it through an `environment:` entry — custom variables you add to `.env` are invisible to containers unless you also wire them via a `docker-compose.override.yml`.
@@ -368,8 +368,8 @@ reuse the database in `data/aglais-120-chain-db` and only import the blocks
 produced while the node was stopped.
 
 The miner needs current chain state, and the coordinator waits for the sync on
-its own as well. Aglais's genesis runtime is spec 119, which already exposes
-`QuantumPowApi` v2, the coordinator's minimum, so the coordinator's runtime
+its own as well. Aglais's genesis runtime is spec 120, which exposes `QuantumPowApi` v3,
+above the coordinator's minimum of v2, so the coordinator's runtime
 check passes even against a node that is still catching up. Until the
 validator stops syncing, the coordinator logs `validator is syncing at block …;
 waiting before funding and mining`. The
@@ -409,7 +409,7 @@ Use a **dedicated disposable checkout and host** for local development, not your
 make localdev
 ```
 
-This uses `//Alice` as the sole dev authority, sudo and faucet funder; resolves image tags; starts the validator/dashboard/faucet; seeds the topology; then starts mining. The explicit `docker compose -p quip-localdev -f docker-compose.yml -f docker-compose.localdev.yml ...` form selects the dev project, but is **not an equivalent first-run shortcut**: it does not prepare the miner config, clear an incompatible database, or seed topology.
+This uses `//Alice` as the sole dev authority, Foundation member and faucet authority; resolves image tags; starts the validator/dashboard/faucet; seeds the topology; then starts mining. The explicit `docker compose -p quip-localdev -f docker-compose.yml -f docker-compose.localdev.yml ...` form selects the dev project, but is **not an equivalent first-run shortcut**: it does not prepare the miner config, clear an incompatible database, or seed topology.
 
 The override is opt-in and is not auto-loaded. Container names, certificate volumes and dashboard data are namespaced, but miner and validator bind mounts and host ports are still shared with the base stack. Namespacing does not make the stacks safe to run together from one checkout. The dev validator enables unsafe RPC and Caddy forwards `/rpc` on published interfaces: do not expose this disposable stack to an untrusted network. `QUIP_HOSTNAME=:20049` means HTTP-only, not loopback-only.
 
@@ -441,7 +441,7 @@ The index persists in `dashboard-data-120/dashboard.db`, so it survives containe
 
 ### Validator setup
 
-Every `cpu` or `cuda` profile runs a local node with `--validator`. That alone does not make it one of the chain's active validators: on runtime 119 that takes owner-bound session keys, a bond and Foundation approval (see below). Mining registration is separate. What changes by deployment:
+Every `cpu` or `cuda` profile runs a local node with `--validator`. That alone does not make it one of the chain's active validators: on runtime 120 that takes owner-bound session keys, a bond and Foundation approval (see below). Mining registration is separate. What changes by deployment:
 
 - **Inbound `:20049`** (Caddy) — required for the dashboard/RPC surface to be reachable from the public internet.
 - **Inbound `:30333/tcp+udp`** (libp2p) — same priority as `:20049`. Lets other validators dial yours so you're a participating peer instead of a leaf. Mining works without it (outbound to bootnodes is enough), but your peer count stays in the single digits.
@@ -522,7 +522,7 @@ Keep the committed spec across ordinary image and runtime upgrades: a runtime up
 
 #### Authorities
 
-Genesis authorities and sudo are committed in [`quip-validator/runtime/src/genesis_config_presets.rs`](https://gitlab.com/quip.network/quip-validator/-/blob/main/runtime/src/genesis_config_presets.rs), and operator keys are derived with [`quip-validator/scripts/derive-operator-keys.sh`](https://gitlab.com/quip.network/quip-validator/-/blob/main/scripts/derive-operator-keys.sh). The bootnode key-insertion steps are in [docs/testnet-deployment.md](docs/testnet-deployment.md#session-keys-babe--grandpa).
+Genesis authorities, Foundation members and the faucet authority are committed in [`quip-validator/runtime/src/genesis_config_presets.rs`](https://gitlab.com/quip.network/quip-validator/-/blob/main/runtime/src/genesis_config_presets.rs), and operator keys are derived with [`quip-validator/scripts/derive-operator-keys.sh`](https://gitlab.com/quip.network/quip-validator/-/blob/main/scripts/derive-operator-keys.sh). The bootnode key-insertion steps are in [docs/testnet-deployment.md](docs/testnet-deployment.md#session-keys-babe--grandpa).
 
 #### Seeding the mining topology
 

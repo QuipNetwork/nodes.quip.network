@@ -64,11 +64,11 @@ The base compose stack runs the validator with stock flags. Bootnode operators n
 
 ## Session keys (BABE / GRANDPA)
 
-Use this procedure only for an authorized authority slot, such as a bootnode: running `--validator` does not by itself put an account in the validator set. A new validator joins through the runtime 119 onboarding flow in the developers.quip.network guide [Run A Validator (TestNet)](https://developers.quip.network/docs/nodes/run-a-validator-testnet) instead: owner-bound session keys, a bond, and Foundation approval.
+Use this procedure only for an authorized authority slot, such as a bootnode: running `--validator` does not by itself put an account in the validator set. A new validator joins through the runtime 120 onboarding flow in the developers.quip.network guide [Run A Validator (TestNet)](https://developers.quip.network/docs/nodes/run-a-validator-testnet) instead: owner-bound session keys, a bond, and Foundation approval.
 
 After the validator's first boot, insert hybrid BABE and GRANDPA keys derived from the operator's session mnemonic. The Aglais genesis pins the rotated H4/H2 (FN-DSA-512) public keys that each operator derived from the existing mnemonic. The keystore lives under the base path, so keys inserted for an earlier genesis are not visible to the new validator: insert them again.
 
-Stage the already-derived session mnemonic as a permission-restricted file at `/data/session-mnemonic` inside the validator (host path `data/aglais-119-chain-db/session-mnemonic`). Keep it out of git, shell history and command arguments. The commands below pass only its path; remove the file after the keys are inserted, and keep the offline recovery copy. Run them inside the validator container so the keystore mount picks them up:
+Stage the already-derived session mnemonic as a permission-restricted file at `/data/session-mnemonic` inside the validator (host path `data/aglais-120-chain-db/session-mnemonic`). Keep it out of git, shell history and command arguments. The commands below pass only its path; remove the file after the keys are inserted, and keep the offline recovery copy. Run them inside the validator container so the keystore mount picks them up:
 
 ```bash
 docker compose exec quip-validator \
@@ -124,5 +124,5 @@ Bootnodes that fail the `:30333` check will keep gossiping outbound but no one c
 ## See also
 
 - [`README.md`](../README.md) — main deployment guide (miners + non-bootnode operators)
-- [`quip-validator/runtime/src/genesis_config_presets.rs`](https://gitlab.com/quip.network/quip-validator/-/blob/main/runtime/src/genesis_config_presets.rs) — genesis authorities + sudo
+- [`quip-validator/runtime/src/genesis_config_presets.rs`](https://gitlab.com/quip.network/quip-validator/-/blob/main/runtime/src/genesis_config_presets.rs) — genesis authorities, Foundation members and faucet authority
 - [`quip-validator/scripts/derive-operator-keys.sh`](https://gitlab.com/quip.network/quip-validator/-/blob/main/scripts/derive-operator-keys.sh) — operator key derivation

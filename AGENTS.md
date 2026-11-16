@@ -180,10 +180,10 @@ Every key that was "miner-as-peer" (P2P, TLS at the miner, gossip, TOFU pinning)
 
 | Change | Detail |
 |---|---|
-| `[miner].rest_host`, `[miner].rest_port` | Obsolete; use `[dashboard].listen`. At quip-solver v0.3.6 they are ignored, not independently rejected. A no-backend diagnostic may mention them as a migration hint. |
+| `[miner].rest_host`, `[miner].rest_port` | Obsolete; use `[dashboard].listen`. At quip-solver v0.3.8 they are ignored, not independently rejected. A no-backend diagnostic may mention them as a migration hint. |
 | `[dashboard]` table | `listen` plus `data_dir`. `listen` must match the dashboard image's Caddyfile, which proxies `/api/v1/*` to `quip-miner:8086`. Upstream's own template says `20100`; this stack uses `8086` and `config/quip-miner.toml` patches it. |
 | backend section | **required**. The coordinator refuses to start without one of `[cpu]`, `[cuda.N]`, `[metal]`, `[dwave]`/`[qpu]`. The converter warns instead of inventing one. |
-| `binary` per backend | Selects the miner variant. The v0.3.6 image template lists `quip-cpu-sa`, `quip-cpu-gibbs` and `quip-cpu-sb` as production binaries; inspect the selected image for its available binaries. The converter writes `quip-cpu-sa` into a `[cpu]` table that has none. |
+| `binary` per backend | Selects the miner variant. The v0.3.8 image template lists `quip-cpu-sa`, `quip-cpu-gibbs` and `quip-cpu-sb` as production binaries; inspect the selected image for its available binaries. The converter writes `quip-cpu-sa` into a `[cpu]` table that has none. |
 | `[miner].faucet_url` | Repointed at the Aglais faucet when it still names the retired testnet. |
 
 `config/config.example.toml` is the canonical documented example of the v0.3 schema.
@@ -231,16 +231,16 @@ Verify any port from the public internet with `curl https://check.quip.network/c
 
 ## Chain spec
 
-- v0.1 had no on-chain state. v0.2 introduces a committed chain spec (mirrored from `quip-validator`). Since the 2026-09-02 relaunch it is `chain-specs/aglais-network.json` for Aglais, the Quip test network; since the spec-119 relaunch it is the v0.4.0 linux/amd64 export.
+- v0.1 had no on-chain state. v0.2 introduces a committed chain spec (mirrored from `quip-validator`). Since the 2026-09-02 relaunch it is `chain-specs/aglais-network.json` for Aglais, the Quip test network; since the spec-120 relaunch it is built from the `quip-validator` `v0.5.0-rc2` `runtime-testnet` Wasm with the `quip_testnet` preset (see Chain spec drift).
 - The genesis hash MUST match what bootnodes are serving. A mismatch can prevent peering even when transport connections succeed. Keep the committed spec across ordinary image and runtime upgrades; replace it only for a coordinated relaunch from a new genesis (see Chain spec drift).
-- `chain-specs/aglais-network.json.sha256` is the checksum sidecar — re-export both files together for a relaunch, and never regenerate the sidecar to accept a file that changed for an unknown reason.
+- `chain-specs/aglais-network.json.sha256` is the checksum sidecar — replace both files together for a relaunch, and never regenerate the sidecar to accept a file that changed for an unknown reason.
 
 ## Topology + difficulty (on-chain state)
 
 - You must set `QuantumPow.DefaultTopology` on chain before any miner can submit a proof. The v0.3 coordinator does not exit. It logs `feeder: chain has no mining snapshot (no registered/mineable topology); staging nothing`.
 - `quip-coordinator seed-chain` is the operator tool for this on runtime 120 and later. It registers the dimer1200 family topology (`quip/twisted-ice-dimer` revision 1, solver-core recipe `x-w62-p1200`) on the embedded `zephyr-z12t4-live` graph, the 2026-09-21 hardware snapshot with 4,575 nodes and 41,474 edges. In the same Foundation motion it sets the difficulty (`min_solutions = 1`, `max_energy_milli = -4_850_000`, `min_diversity_milli = 0`) and the energy band (-5,100,000 to -4,800,000 milli), whitelists the topology, and makes it the default. Runtime 120 has no `Sudo`; the motion has threshold 1, so it executes at once only when the signer is the sole Foundation member, as `//Alice` is on `--chain=dev`. Pass `--sudo-key` with a dev URI, a BIP39 mnemonic, a 32-byte hex master seed, or a keystore path, or `--mnemonic-file` with a path to a BIP39 phrase. It refuses runtime 119.
 - A family round sends the miner a salt lease, not an explicit problem: the solver session regenerates each instance from the descriptor and the nonce. From quip-solver-core 0.0.15 every SDK solver generates every registered family on its default session path, so stock SA binaries mine dimer1200. `quip-cpu-otsuka`, `quip-cuda-otsuka`, and `quip-metal-otsuka` run the Otsuka cluster kernel on it and reach much lower energies; the localdev configs select them.
-- Sudo on Aglais is the operator-1 hybrid account (`5GXzt…YHaD`, rotated at the relaunch) from `quip-validator/quip-testnet-keys/operator-1/`. Same account is also the faucet funder.
+- Runtime 120 has no `Sudo`: Root actions on Aglais go through a council motion (see the README's seeding section). The faucet signs as the account stored in `FaucetOps.Authority`; read it from chain state.
 
 ## Faucet
 
@@ -264,8 +264,8 @@ Verify any port from the public internet with `curl https://check.quip.network/c
 
 1. **Stale `docker-compose.override.yml` working-copy file.** `git pull` from the v0.2 rename commit (`d5c7ac3`) doesn't delete operator working-copy files. An untracked `docker-compose.override.yml` will still auto-load and override every `docker compose` call to the dev chain. Symptom: validator logs `📋 Chain specification: Development` instead of `Quip Testnet`. Fix: `rm docker-compose.override.yml` on the operator host.
 2. **Obsolete REST keys.** v0.3 uses `[dashboard].listen = "0.0.0.0:8086"`. Old `[miner].rest_port` does not configure this listener. Caddy and `QUIP_MINER_REST_URL` must match.
-3. **Chain spec drift.** Keep the committed Aglais spec across ordinary image and runtime updates. A different genesis is a coordinated network relaunch, not a routine image update: replace the spec only then, with new data directories as at the spec-119 relaunch, and check the export's genesis before adopting it.
-4. **Seed the topology before miners join a fresh testnet.** No miner can submit a proof until sudo seeds `DefaultTopology` via `quip-coordinator seed-chain`.
+3. **Chain spec drift.** Keep the committed Aglais spec across ordinary image and runtime updates. A different genesis is a coordinated network relaunch, not a routine image update: replace the spec only then, with new data directories as at the spec-120 relaunch, and check the new spec's genesis before adopting it.
+4. **Seed the topology before miners join a fresh testnet.** No miner can submit a proof until Root seeds `DefaultTopology` with the batch `quip-coordinator seed-chain` builds; on runtime 120, Root is a council motion.
 5. **Ownership.** Keep the bundled stack on 1000:1000. The miner entrypoint re-owns `data/`; host UID/GID values can conflict with the validator/dashboard. Do not recursively chown a running validator database.
 6. **Backend selection is config-driven.** The v0.3 entrypoint starts `quip-coordinator --config /data/config.toml`, which supervises the selected backend binaries. Enable `[dwave]` (or the alternative `[qpu]`, not both), set its monthly `budget` and `budget_reset_day`, and supply `DWAVE_API_TOKEN` / `DWAVE_API_SOLVER` through `.env`. Credentials do not belong in TOML; anneal/read targets come from chain difficulty.
 7. **NVIDIA MPS is host-side.** The `MPS not active in container` miner log means no host MPS daemon, not an image defect. `make testnet PROFILE=cuda` starts it (`require-mps`); raw `docker compose --profile cuda up -d` does not — start `nvidia-cuda-mps-control -d` (likely as root) yourself first, or accept the software-nonce fallback. Unsupported under WSL2 / Docker Desktop. See the GPU/MPS working-conventions note.
@@ -276,5 +276,5 @@ Verify any port from the public internet with `curl https://check.quip.network/c
 - [README.md](README.md) — operator-facing deployment guide.
 - [CHANGELOG.md](CHANGELOG.md) — same v0.1 → v0.2 changes, framed as release notes.
 - [docs/testnet-deployment.md](docs/testnet-deployment.md) — bootnode operator runbook.
-- [`quip-validator/runtime/src/genesis_config_presets.rs`](https://gitlab.com/quip.network/quip-validator/-/blob/main/runtime/src/genesis_config_presets.rs) — upstream genesis authorities + sudo.
+- [`quip-validator/runtime/src/genesis_config_presets.rs`](https://gitlab.com/quip.network/quip-validator/-/blob/main/runtime/src/genesis_config_presets.rs) — upstream genesis authorities, Foundation members and faucet authority.
 - [`quip-validator/scripts/derive-operator-keys.sh`](https://gitlab.com/quip.network/quip-validator/-/blob/main/scripts/derive-operator-keys.sh) — operator key derivation.

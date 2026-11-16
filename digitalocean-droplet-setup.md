@@ -279,7 +279,7 @@ For DNS-01 challenges, alternate CAs (Let's Encrypt, Buypass), or other advanced
 Do not use a live `tar` of only `data/` as a complete node backup. Stop the stack for a consistent copy, or use each database’s supported snapshot procedure. Include:
 
 - `data/` (miner signing key/config, validator database, session keystore and node identity);
-- `dashboard-data-119/` (dashboard database and indexed files);
+- `dashboard-data-120/` (dashboard database and indexed files);
 - the `quip-caddy-data` and `quip-caddy-config` named volumes;
 - `.env` and any local Compose/Caddy overrides, which may contain credentials.
 

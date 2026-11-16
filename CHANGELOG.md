@@ -1,5 +1,44 @@
 # Changelog
 
+## Unreleased
+
+### Operator documentation corrections
+
+Operator setup instructions now use the v0.3 template and the bundled stack's
+1000:1000 ownership default. Configure the advertised public endpoint before
+starting the miner. Keep the committed Aglais genesis spec across ordinary
+image and runtime upgrades; replace it only for a coordinated relaunch from a
+new genesis, such as the spec-120 relaunch.
+
+The native and Docker config converters are not equivalent: the Docker fallback
+cannot read or migrate the sibling `.env`. Preserve custom validator/faucet
+settings explicitly, including `faucet_url = ""` to disable auto-funding; see
+README's migration instructions for the repeat-run opt-out caveat.
+
+The validator setup steps now point at the runtime 120 onboarding flow in the
+developers.quip.network validator guide: owner-bound session keys from
+`author_rotateKeysWithOwner`, `session.set_keys(keys, proof)`, a bond, and
+Foundation approval. Plain `author_rotateKeys` keys carry no ownership proof.
+
+D-Wave settings follow the monthly `budget` and `budget_reset_day` that
+quip-solver v0.3.5 introduced in place of the daily budget pool (current
+stable image: v0.3.8). Updating the image does not change an existing `data/config.toml`: replace the old budget keys there.
+
+The docs also clarify destructive localdev behavior,
+public/unsafe RPC exposure, required post-conversion address settings, droplet
+ports and backups, and moving image tags versus resolved digests. At
+quip-solver v0.3.6 through v0.3.8, `[cuda.N]` selects device N, omitted `node_name` falls back
+to the SS58 account, and legacy REST keys are ignored rather than independently
+fatal.
+
+Historical notes below are not current setup instructions. The old export
+recipes do not authorize replacing the committed genesis on an image update,
+and the v0.2 PUID/PGID entrypoint claim does not describe the v0.3 miner. The
+older entry saying the previous topology "stays registered and mineable"
+describes the retired `0x59e0…c286` genesis, and the v0.4.0 entry's
+`0xcbec…70e7` belongs to the retired spec-119 chain. Read the current default
+topology from `QuantumPow.DefaultTopology`.
+
 ## v0.5.0
 
 ### Aglais relaunch on runtime spec 120
@@ -55,43 +94,6 @@ bootnodes, and faucet are unchanged.
 **Operator impact**: stop the stack, `git pull`, start it again. A validator
 with session keys inserts them again. See "Aglais relaunch (spec 119)" in the
 README.
-
-### Operator documentation corrections
-
-Operator setup instructions now use the v0.3 template and the bundled stack's
-1000:1000 ownership default. Configure the advertised public endpoint before
-starting the miner. Keep the committed Aglais genesis spec across ordinary
-image and runtime upgrades; replace it only for a coordinated relaunch from a
-new genesis, such as the spec-119 relaunch above.
-
-The native and Docker config converters are not equivalent: the Docker fallback
-cannot read or migrate the sibling `.env`. Preserve custom validator/faucet
-settings explicitly, including `faucet_url = ""` to disable auto-funding; see
-README's migration instructions for the repeat-run opt-out caveat.
-
-The validator setup steps now point at the runtime 119 onboarding flow in the
-developers.quip.network validator guide: owner-bound session keys from
-`author_rotateKeysWithOwner`, `session.set_keys(keys, proof)`, a bond, and
-Foundation approval. Plain `author_rotateKeys` keys carry no ownership proof.
-
-D-Wave settings follow the monthly `budget` and `budget_reset_day` that
-quip-solver v0.3.5 introduced in place of the daily budget pool (current images:
-v0.3.6). Updating the image does not
-change an existing `data/config.toml`: replace the old budget keys there.
-
-The docs also clarify destructive localdev behavior,
-public/unsafe RPC exposure, required post-conversion address settings, droplet
-ports and backups, and moving image tags versus resolved digests. At
-quip-solver v0.3.6, `[cuda.N]` selects device N, omitted `node_name` falls back
-to the SS58 account, and legacy REST keys are ignored rather than independently
-fatal.
-
-Historical notes below are not current setup instructions. The old export
-recipes do not authorize replacing the committed genesis on an image update,
-and the v0.2 PUID/PGID entrypoint claim does not describe the v0.3 miner. The
-older entry saying the previous topology "stays registered and mineable"
-describes the retired `0x59e0…c286` genesis. On the spec-119 chain,
-`0xcbec…70e7` is the only registered and mineable topology.
 
 ### Miner images moved to the quip-solver registry path
 

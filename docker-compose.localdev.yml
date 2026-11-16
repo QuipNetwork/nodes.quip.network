@@ -30,8 +30,8 @@
 # manually rather than via `make localdev`):
 #
 #   1. quip-validator boots against substrate's baked-in `dev` preset:
-#      Alice is the sole authority (so GRANDPA can finalize solo), sudo,
-#      and pre-funded. --force-authoring lets BABE seal without peers.
+#      Alice is the sole authority (so GRANDPA can finalize solo), the sole
+#      Foundation member, and pre-funded. Runtime 120 has no Sudo. --force-authoring lets BABE seal without peers.
 #      (Don't use `local` — that's Alice+Bob+Charlie and GRANDPA stalls
 #      with only one voter online.)
 #   2. quip-faucet runs //Alice as the funder (pre-funded at genesis).

@@ -49,7 +49,7 @@ services:
     profiles:
       - cpu
     # Restrict the cpu container’s CPU affinity to leave host capacity for
-    # the validator/dashboard. The quip-solver v0.3.6 entrypoint does not rewrite
+    # the validator/dashboard. The quip-solver v0.3.8 entrypoint does not rewrite
     # num_cpus; set [cpu].num_cpus in config.toml for the backend budget.
     # cpuset changes apply on container recreation, not by deleting config.
     # Operators with dedicated miner hosts override with e.g. QUIP_MINER_CPUSET=0-15.
@@ -108,8 +108,8 @@ services:
       # service_healthy, not service_started: the miner reads the chain
       # through the validator and needs current state. The coordinator's
       # preflight reads the runtime at the validator's best block; Aglais's
-      # genesis runtime (spec 119) already exposes QuantumPowApi v2, the
-      # coordinator's minimum, so that check passes during the sync, and the
+      # genesis runtime (spec 120) exposes QuantumPowApi v3, above the
+      # coordinator's minimum of v2, so that check passes during the sync, and the
       # coordinator also waits for the sync itself before funding and mining.
       # This gate normally holds the miner until the initial sync completes,
       # but required: false and the finite start period do not guarantee it;
