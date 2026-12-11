@@ -4,13 +4,14 @@
 # keeps each service's env contract explicit and stops secrets like
 # DWAVE_API_TOKEN from leaking into every container.
 
-# Runtime uid/gid mapping, shared by every image that does the
-# root-entrypoint -> chown /data -> gosu privilege-drop dance.
+# Runtime uid/gid mapping honoured by the validator and dashboard.
+# The v0.3 miner ignores it and owns ./data as 1000:1000; keep these defaults
+# for the bundled stack, whose validator database and logs share that tree.
 x-runtime-user: &runtime-user
   PUID: ${PUID:-1000}
   PGID: ${PGID:-1000}
 
-# Every long-lived service forwards stdout to the syslog-ng collector inside
+# Services other than dashboard forward stdout to the syslog-ng collector inside
 # the dashboard container, which merges all of them into one host-readable
 # file at data/logs/quip-node.log. This replaces the per-container json-file
 # logs, which died with the container on every Watchtower update.
@@ -38,7 +39,8 @@ services:
   # connects to the chain and launches the miners declared in
   # /data/config.toml, which the image seeds from its own /app/config.toml on
   # first run. There are no QUIP_* config env vars. The environment block
-  # carries only host concerns (PUID/PGID) plus the D-Wave credential.
+  # carries D-Wave settings and legacy PUID/PGID passthrough; the miner
+  # entrypoint ignores PUID/PGID and runs as quip (1000:1000).
   cpu:
     image: registry.gitlab.com/quip.network/quip-solver/v0.3/quip-solver:${QUIP_MINER_TAG:-${CHANNEL:-beta}}
     pull_policy: always
@@ -46,10 +48,10 @@ services:
     restart: unless-stopped
     profiles:
       - cpu
-    # Restrict visible CPUs so the upstream entrypoint's `num_cpus = $(nproc)`
-    # autodetect writes a polite default instead of saturating the host. Linux
-    # `nproc` reads sched_getaffinity(2), which honors the cgroup cpuset — so
-    # this is what the entrypoint actually sees, unlike `cpus:` (CFS quota).
+    # Restrict the cpu container’s CPU affinity to leave host capacity for
+    # the validator/dashboard. The quip-solver v0.3.9 entrypoint does not rewrite
+    # num_cpus; set [cpu].num_cpus in config.toml for the backend budget.
+    # cpuset changes apply on container recreation, not by deleting config.
     # Operators with dedicated miner hosts override with e.g. QUIP_MINER_CPUSET=0-15.
     cpuset: ${QUIP_MINER_CPUSET:-0}
     # Each SA worker streams samples through a POSIX shared-memory ring
@@ -65,9 +67,9 @@ services:
     # round: a 27.1 GiB peak on a 32 GiB host triggered two *global* OOM-kills,
     # taking the validator and dashboard down with it. This cap converts that
     # host-wide failure into a single container kill that `restart:
-    # unless-stopped` recovers from — it does not fix the leak, which is
-    # scheduled for v0.3. Until then the operator-side mitigation is a periodic
-    # reboot (or `docker compose restart cpu`) between rounds.
+    # unless-stopped` recovers from. This records why the cap was introduced;
+    # it does not establish current-image memory behavior. Monitor the image
+    # you actually deploy rather than assuming a version fixes all growth.
     #
     # NOTE: the 2 GiB shm ring above is tmpfs, and tmpfs pages are charged to
     # this same cgroup — so this is ~14 GiB of heap plus the ring, not 16 + 2.
@@ -103,12 +105,15 @@ services:
         aliases:
           - quip-miner
     depends_on:
-      # service_healthy, not service_started: the coordinator's preflight reads
-      # the runtime at the validator's best block, so against a node that is
-      # still catching up it reads the genesis runtime (quip/103, QuantumPowApi
-      # v1) and exits. Waiting for the sync to finish is what makes that check
-      # meaningful. A fresh testnet install therefore holds here until the
-      # initial sync completes; see "Initial sync" in README.md.
+      # service_healthy, not service_started: the miner reads the chain
+      # through the validator and needs current state. The coordinator's
+      # preflight reads the runtime at the validator's best block; Aglais's
+      # genesis runtime (spec 120) exposes QuantumPowApi v3, above the
+      # coordinator's minimum of v2, so that check passes during the sync, and the
+      # coordinator also waits for the sync itself before funding and mining.
+      # This gate normally holds the miner until the initial sync completes,
+      # but required: false and the finite start period do not guarantee it;
+      # see "Initial sync" in README.md.
       quip-validator:
         condition: service_healthy
         required: false
@@ -184,7 +189,8 @@ services:
   # local validator. TLS is best-effort: with a real QUIP_HOSTNAME + reachable
   # port 80 (or DNS-01 creds), Caddy fronts the RPC at wss://<host>/rpc. With
   # the dev default (QUIP_HOSTNAME=:20049) the validator still runs but is only
-  # reachable on the compose network and via http://localhost:20049/rpc.
+  # reachable on the compose network and via HTTP on host port 20049.
+  # The published port is not loopback-only: firewall it for private use.
   # Inbound 30333/tcp and 30333/udp must be reachable from the public internet
   # for libp2p peering.
   quip-validator:
@@ -251,10 +257,13 @@ services:
       # per docs/testnet-deployment.md so their peer id matches the chain spec.
       - --unsafe-force-node-key-generation
     # Healthy means synced to the chain head. Initial sync of the live testnet
-    # replays every block under the archive pruning set above, so retries x
-    # interval has to cover hours, not minutes: docker marks a container
-    # unhealthy for good once retries are exhausted, and the gated services
-    # would never start. start_period keeps those early failures from counting.
+    # replays every block under the archive pruning set above, which can take
+    # hours, while retries x interval is minutes. Once retries are exhausted
+    # docker marks the container unhealthy (a later passing check marks it
+    # healthy again), and because the gated services depend on it with
+    # `required: false`, `docker compose up` warns and starts them anyway,
+    # before the sync finishes. start_period keeps those early failures from
+    # counting.
     healthcheck:
       test: ["CMD", "validator-healthcheck"]
       interval: 30s
@@ -318,7 +327,7 @@ services:
       <<: *runtime-user
       # The backend dials the validator and the miner directly. Miner-only
       # nodes point QUIP_VALIDATOR_RPC_URLS at a remote front door instead
-      # (e.g. wss://bootnode-1.aglais.quip.network/rpc).
+      # (e.g. wss://bootnode-1.aglais.quip.network:20049/rpc).
       QUIP_VALIDATOR_RPC_URLS: ${QUIP_VALIDATOR_RPC_URLS:-ws://quip-validator:9944}
       QUIP_MINER_REST_URL: ${QUIP_MINER_REST_URL:-http://quip-miner:8086}
       QUIP_HOSTNAME: ${QUIP_HOSTNAME:-:20049}

@@ -1,21 +1,23 @@
 # quip-coordinator first-run config template.
 #
-# Mirrors docker/config.toml from quip-miner v0.3.1-rc3-aglais-prerelease with
-# two changes: faucet_url points at the Aglais faucet, and [dashboard].listen
+# Derived from the upstream v0.3 template with additional operator notes.
+# Version-specific notes below describe quip-solver v0.3.9.
+# faucet_url points at the Aglais faucet, and [dashboard].listen
 # uses 8086 rather than upstream's 20100 because the dashboard image's Caddy
 # proxies /api/v1/* to quip-miner:8086. Leaving upstream's port here would seed
 # operator with a REST surface Caddy cannot reach. docker-compose.yml mounts
 # this file over the image's /app/config.toml, and the image entrypoint copies
 # it to /data/config.toml on first run. After that /data/config.toml is the
-# source of truth (edit + restart). Drop this mount once the upstream template
-# carries the Aglais faucet. The coordinator connects to a chain via
+# source of truth (edit + restart). Keep this mount until all stack-specific
+# defaults, including the faucet and REST port, match the reviewed upstream
+# template. The coordinator connects to a chain via
 # [miner].validators, then supervises the miner processes declared below —
 # each backend section maps to a downloaded binary (see the image's
 # /usr/local/bin). `binary` selects the sa vs chromatic-gibbs variant.
 #
-# Every key the coordinator and the miners accept is commented out below with
-# a one-line note. config/config.example.toml in this repo carries the full
-# reference: precedence rules, failure behavior, and the traps. Read it before
+# Selected settings are commented out below with a one-line note; this is not
+# an exhaustive schema for every backend version. config/config.example.toml
+# explains precedence, failure behavior, and common traps. Read it before
 # you change anything here that is not obvious.
 #
 # The coordinator reads this file once, at startup. There is no reload signal,
@@ -52,24 +54,28 @@ faucet_url = "https://faucet.aglais.quip.network"
 # max_submit_attempts = 5
 
 # H4 hybrid sr25519 + FN-DSA-512 signer. The entrypoint generates a keystore at
-# exactly this path on first run when the file is missing, so a bare
-# `docker run` produces a miner whose proofs verify. Mount your own keystore
-# over /data/keystore.json to bring an existing key. BACK IT UP — the chain
-# key lives here. A value the coordinator cannot read only warns.
+# /data/keystore.json (or at $QUIP_SIGNER_KEY if the container has it set;
+# docker-compose.yml does not pass it through) on first run when that file is
+# missing, so a bare `docker run` produces a miner whose proofs verify. The
+# entrypoint does not read signer_key, so keep the two paths the same. Mount
+# your own keystore over /data/keystore.json to bring an existing key. BACK IT
+# UP — the chain key lives here. A value the coordinator cannot read only
+# warns.
 signer_key = "/data/keystore.json"
 
 # Host a peer uses to reach this node from outside the host. Required.
 # An empty string is not a host. Set this to the address peers can reach.
 public_host = "203.0.113.10"
 # Port a peer uses to reach this node from outside the host. Required.
-# This is the public front door, not the validator peer port (9944) and
+# This is the public front door, not the validator RPC port (9944) or libp2p peer port (30333) and
 # not the dashboard port (9090). Zero is not a valid port.
+# Example only: this stack normally exposes public port 20049, not 20050.
 public_port = 20050
 
 # The four keys below only populate the on-chain node descriptor, which is what
 # the network view and telemetry display. None of them changes how this process
 # mines.
-# node_name = "my-node"   # without it, NO descriptor is filed at all
+# node_name = "my-node"   # v0.3.9: omitted/blank defaults to the SS58 account
 # node_id = "0f1e..."     # defaults to 64-char hex of the miner account
 # auto_mine = true        # descriptor metadata only
 # log_level = "info"      # ADVERTISED level, not this process's verbosity
@@ -88,7 +94,9 @@ public_port = 20050
 # for that number, so a miner on a chain with a difficulty target never reads
 # it. A wrong `binary` name is abandoned without retry — check the log.
 
-# CPU miner (bundled: quip-cpu-sa, quip-cpu-gibbs).
+# CPU miner (the v0.3.9 image template lists quip-cpu-sa, quip-cpu-gibbs and
+# quip-cpu-sb as production binaries; inspect the selected image for the
+# production and experimental binaries it carries).
 [cpu]
 binary = "quip-cpu-sa"   # or "quip-cpu-gibbs"
 
@@ -100,9 +108,10 @@ binary = "quip-cpu-sa"   # or "quip-cpu-gibbs"
 # is latched at the first job, so a change needs a restart.
 # num_cpus = 6
 
-# NVIDIA CUDA miner. The number is a label, not a device selector: [cuda.1]
-# names the miner `cuda-1` and still runs on GPU 0. Select a GPU with
-# CUDA_VISIBLE_DEVICES on the container.
+# NVIDIA CUDA miner. At quip-solver v0.3.9, [cuda.N] selects
+# container-visible device N and launches cuda-N with --device N. If you
+# restrict CUDA_VISIBLE_DEVICES, ordinals refer to that visible device list.
+# Older coordinator builds did not forward the ordinal; verify your image.
 # [cuda.0]
 # binary = "quip-cuda-sa"
 # utilization = 100        # governor ceiling, 1-100
@@ -122,23 +131,23 @@ binary = "quip-cpu-sa"   # or "quip-cpu-gibbs"
 # Connection credentials (token/solver/region) come from D-Wave's own config
 # (dwave.conf + env), not here.
 #
-# Keys below tune the QPU-access-time budget the miner spends. The pool accrues
-# at daily_budget/86400 per wall-second; the miner idles until it reaches
-# min_block_budget, then bursts until the pool drains. Durations take a plain
-# number of seconds or an s/m/h/d/w suffix. Compound forms such as "1h30m" and
-# millisecond forms such as "500ms" are rejected, and a rejected duration kills
-# the miner with exit 70. Every key also has a <name>_seconds alias. Omitting
-# daily_budget, or setting it to 0, removes the gate entirely. The budget is
-# built from the first configure message only, so a change needs a restart.
+# budget is QPU access time for one monthly billing period (since quip-solver
+# v0.3.5, which replaced the earlier daily pool). Set the example to your Leap
+# allotment and budget_reset_day to your billing reset day, 1-31; the reset
+# occurs at midnight UTC, clamped to the month's end. Durations take a quoted
+# s/m/h/d/w suffix or a number of seconds. Spend survives restarts in
+# /data/qpu-usage.db by default, so keep /data writable and persistent. A
+# change needs a restart. An existing data/config.toml keeps the budget keys it
+# was written with: replace daily_budget, min_block_budget, budget_cap and
+# initial_budget there with these two.
 # num_reads and anneal_time_us are accepted here and never read: both come from
 # the chain difficulty target (SetTarget).
 # [dwave]
 # binary = "quip-dwave-qa"
-# daily_budget = "30s"      # QPU access time granted per day
-# min_block_budget = "90s"  # start threshold; default min(90s, daily_budget)
-# budget_cap = "5m"         # max pool size; default max(daily, min_block)
-# initial_budget = "min"    # pool at startup; also "daily", "cap", or a
-#                           # duration. Defaults to min_block_budget.
+# budget = "30s"             # example allowance for the whole monthly period
+# budget_reset_day = 1       # first day of each month
+# min_throughput_advantage = 0.25  # round selection; quip-solver-dwave v0.3.4+
+# participation_chance = 0.10      # join this share of rounds regardless
 
 # Mining-attempt dashboard and indexer REST surface. Records every solved
 # model as JSONL under data_dir/<qblock_id>/attempts.jsonl and serves:

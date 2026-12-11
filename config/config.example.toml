@@ -30,7 +30,8 @@
 # Ordered chain endpoints, tried in order and live-rotated on disconnect.
 # Default when unset: both entries below. The first is the validator that
 # docker-compose.yml runs beside the miner; the second is a fallback for a
-# validator reachable on the host network. Leave this alone unless the miner
+# validator reachable in the miner’s own network namespace. In Docker bridge
+# mode, 127.0.0.1 is the miner container, not its host. Leave this alone unless the miner
 # runs on a host with no local validator. Only the first 8 entries reach the
 # on-chain node descriptor. An empty array is honored as written, and the
 # coordinator then exits after funding_timeout_s because every chain read
@@ -80,19 +81,21 @@ signer_key = "/data/keystore.json"
 
 # How peers reach this node from outside the host. Both are required, and an
 # empty string is not a host. This is the public front door, not the validator
-# peer port (9944) and not the dashboard port (9090). A missing or zero value
-# is the one hard failure in this section: the coordinator exits 64.
+# RPC port (9944) or libp2p peer port (30333) and not the dashboard port
+# (9090). A missing or zero value is the one hard failure in this section: the
+# coordinator exits 64.
 public_host = "203.0.113.10"
+# Example only: this stack normally exposes public port 20049, not 20050.
 public_port = 20050
 
 # The four keys below only populate the on-chain node descriptor, which is what
 # the network view and telemetry display. None of them changes how this process
 # mines.
 #
-# node_name is the display name, and it is the key that decides whether a
-# descriptor is filed at all. Without it the miner works normally but never
-# appears in the network view. `make updateconfig` carries it over from older
-# configs. Limit 64 bytes.
+# node_name is the optional display name. At quip-solver v0.3.9, an
+# omitted or blank value defaults to the miner account’s SS58 address; it
+# does not suppress descriptor filing. Configure public_host/public_port
+# before startup. `make updateconfig` carries the old name over. Limit 64 bytes.
 # node_name = "my-node"
 #
 # node_id defaults to the 64-character lowercase hex of the miner account,
@@ -128,10 +131,11 @@ binary = "quip-cpu-sa"   # or "quip-cpu-gibbs"
 # `cuda` compose profile selects. The keys must sit in the numbered subtable.
 # The coordinator ignores a key written under a bare [cuda], and says nothing.
 #
-# The number is a label, not a device selector. [cuda.1] names the miner
-# `cuda-1` and still runs on GPU 0, because the device index is a command-line
-# flag that the coordinator never passes. A `device` key here is an unknown
-# field. Selecting a GPU needs CUDA_VISIBLE_DEVICES on the container.
+# At quip-solver v0.3.9 the number selects the container-visible CUDA
+# device: [cuda.1] launches cuda-1 with --device 1. Non-numeric indices and
+# duplicate ordinals are rejected. Older builds did not forward the ordinal.
+# CUDA_VISIBLE_DEVICES can restrict/remap the visible list; use indices in
+# that list. A separate `device` TOML key is not the selector.
 # [cuda.0]
 # binary = "quip-cuda-sa"
 # utilization = 100        # governor ceiling, 1-100. See "GPU yielding" below.
@@ -140,7 +144,7 @@ binary = "quip-cpu-sa"   # or "quip-cpu-gibbs"
 # Apple Metal miner, one device. macOS-only, and no container image carries it,
 # so this section does nothing under docker compose. This file documents it
 # because the coordinator accepts [metal] and node-manager runs it on macOS.
-# The Metal device index is command-line only, the same as CUDA above.
+# Metal stays unindexed: [metal.N] is rejected at quip-solver v0.3.9.
 # [metal]
 # binary = "quip-metal-sa"
 # utilization = 100
@@ -258,30 +262,32 @@ binary = "quip-cpu-sa"   # or "quip-cpu-gibbs"
 # QPU, because the SDK otherwise picks the account default, which may not be
 # the Advantage2 system the chain topology targets.
 #
-# The keys below meter QPU access time. The pool accrues at daily_budget/86400
-# per wall-second. The miner idles until it reaches min_block_budget, then
-# bursts until the pool drains.
+# The keys below meter QPU access time over a monthly billing period, since
+# quip-solver v0.3.5. budget is the QPU access time for one period; set it to
+# your Leap allotment. budget_reset_day is your billing reset day, an integer
+# from 1 through 31 (default 1). The reset occurs at midnight UTC, on the
+# month's last day when the month is shorter. The allowance grows with the
+# elapsed share of the period and gates new rounds; exhausting the whole
+# period allowance can also stop an active round.
 #
-# Durations accept a number of seconds, or a string with an s, m, h, d, or w
-# suffix. Compound forms such as "1h30m" and millisecond forms such as "500ms"
-# are not accepted, and a value the parser rejects kills the miner process with
-# exit 70 rather than warning. Every key also has a <name>_seconds alias.
+# Durations accept a quoted string with an s, m, h, d, or w suffix, or a
+# number of seconds. A quoted number also means seconds.
 #
-# Omit daily_budget and the budget gate does not exist: the miner accepts every
-# job with no QPU-time limit. A value of 0 has the same effect, because zero
-# reads as unset. The budget is built from the first configure message only,
-# so a later change needs a restart.
+# The miner records usage in /data/qpu-usage.db by default, so spend survives
+# restarts. Keep /data writable and persistent: if the ledger cannot be opened,
+# budgeted mining stops. The coordinator reads config.toml at startup, so a
+# change to these keys needs a restart.
+#
+# v0.3.5 replaced the earlier daily pool (daily_budget, min_block_budget,
+# budget_cap, initial_budget). Updating the image does not change an existing
+# data/config.toml, and `make updateconfig` copies [dwave] verbatim: replace
+# those keys with budget and budget_reset_day by hand.
 # [dwave]
 # binary = "quip-dwave-qa"
-# daily_budget = "30s"      # QPU access time granted per day
-# min_block_budget = "90s"  # start threshold; default min(90s, daily_budget)
-# budget_cap = "5m"         # max pool size; default max(daily, min_block)
-# initial_budget = "min"    # pool at startup; also "daily", "cap", or a
-#                           # duration. Defaults to min_block_budget so a
-#                           # fresh process can mine at once.
-#
-# Set min_block_budget above daily_budget and the miner accrues for days before
-# it can spend once. Keep the threshold at or below the daily grant.
+# budget = "30s"             # example allowance for the whole monthly period
+# budget_reset_day = 1       # first day of each month
+# min_throughput_advantage = 0.25  # round selection; quip-solver-dwave v0.3.4+
+# participation_chance = 0.10      # join this share of rounds regardless
 #
 # num_reads and anneal_time_us are accepted in this section and never read.
 # Both come from the chain difficulty target. They exist in the known-key list
@@ -296,8 +302,9 @@ binary = "quip-cpu-sa"   # or "quip-cpu-gibbs"
 #
 # The port must match the dashboard image's Caddyfile, which proxies /api/v1/*
 # to quip-miner:8086. Upstream's own template says 20100; this stack uses 8086
-# and keeps the two in sync. Change one and you must change the other. Keep
-# data_dir under the mounted /data volume so history survives restarts. Omit
+# and keeps the two in sync. Change one and you must change the other.
+# QUIP_MINER_REST_URL must also match: the dashboard backend dials it directly.
+# Keep data_dir under the mounted /data volume so history survives restarts. Omit
 # the whole section to disable.
 #
 # Both keys are required once the section exists. A listen address that fails
@@ -324,8 +331,10 @@ data_dir = "/data/attempts"
 #
 # [miner].rest_host and [miner].rest_port configured the REST surface in v0.2.
 # v0.3 replaced them with [dashboard].listen above. The v0.3 coordinator names
-# these keys when it rejects a v0.2 config, so delete them rather than leaving
-# them in place. `make updateconfig` folds them into [dashboard].listen for you.
+# these keys only as a hint when no backend is configured (v0.3.9).
+# The old keys are otherwise ignored; they do not enable REST or themselves
+# reject a valid config. Remove them and configure [dashboard].listen instead.
+# `make updateconfig` performs that migration for you.
 #
 # [miner].node_log came from a v0.1 [global] table and `make updateconfig`
 # promotes it into [miner]. Nothing reads it. Delete it.

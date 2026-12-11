@@ -21,12 +21,14 @@ COMPOSE          := docker compose
 # Opt-in stack with the dev-chain override layered on top. Runs under its own
 # `-p quip-localdev` project so its namespaced containers/volumes (see the
 # container_name/volume overrides in docker-compose.localdev.yml) never collide
-# with a live `make testnet` stack over the fixed global names in the base file.
+# with testnet by name. This does NOT isolate host ports or data/ bind mounts.
+# make localdev stops both projects, wipes chain state and replaces miner config;
+# use a dedicated disposable checkout/host, not a live operator checkout.
 COMPOSE_LOCALDEV := docker compose -p quip-localdev -f docker-compose.yml -f docker-compose.localdev.yml
 # Localdev resolves the newest published tag per image at run time. CI does not
 # move `latest` for rc builds, so tracking it silently holds localdev on an old
-# build. `make testnet` deliberately keeps `latest` — a release pointer is what
-# a production stack wants.
+# build. `make testnet` uses CHANNEL (beta by default), unless an explicit
+# per-image tag overrides it. `make show-channel` prints those references.
 TAGS_ENV         := data/localdev.tags.env
 # --env-file replaces compose's default .env loading, so pass both: .env first
 # for operator settings, the resolved tags second. A QUIP_*_TAG pinned in .env
@@ -45,13 +47,15 @@ help:
 	@echo "  make localdev          Wipe chain, bring up self-contained dev stack"
 	@echo "                         (validator on --chain=dev, faucet, seeded topology,"
 	@echo "                          registered miner, dashboard)"
+	@echo "                         DESTRUCTIVE: stops testnet, wipes chain keys/database,"
+	@echo "                         replaces config. Use a disposable checkout/host."
 	@echo "  make localdev-check    Wait for the dev chain's first qblock (fails after"
 	@echo "                         QBLOCK_TIMEOUT=$(QBLOCK_TIMEOUT) s); localdev runs it last"
-	@echo "  make updateconfig      Convert a v0.1 data/config.toml to the v0.2 [miner]"
-	@echo "                         schema (backs up originals to data/.v0.1_backup/)."
+	@echo "  make updateconfig      Migrate v0.1/v0.2 config toward v0.3; review before boot."
+	@echo "                         Backs up originals; reads the sibling .env if present."
 	@echo "                         Override the dir with DATA=/path/to/data."
-	@echo "  make updateconfig-docker  Same as above but inside python:3.12-alpine"
-	@echo "                            (use when the host has Python < 3.11)."
+	@echo "  make updateconfig-docker  Python fallback; cannot read or migrate .env."
+	@echo "                            Preserve custom validators/faucet in TOML (see README)."
 	@echo "  make pull              Pull images for PROFILE"
 	@echo "  make down              Tear down both profile sets"
 	@echo "  make logs              Tail merged stack log (data/logs/quip-node.log)"
@@ -68,7 +72,7 @@ require-env:
 	@test -f .env || { \
 	    echo "error: .env not found. Create it with:"; \
 	    echo "    cp env.example .env"; \
-	    echo "    printf 'PUID=%s\\nPGID=%s\\n' \"\$$(id -u)\" \"\$$(id -g)\" >> .env"; \
+	    echo "    # Keep PUID/PGID unset (1000:1000) for the bundled stack."; \
 	    exit 1; \
 	}
 
@@ -166,7 +170,9 @@ localdev: require-env down clean-chain
 # keys that no longer have a consumer (substrate validator owns p2p now),
 # and preserves the backend tables ([cpu], [gpu], [cuda.N], [qpu], [dwave],
 # ...) verbatim. The original data/ contents are moved into
-# data/.v0.1_backup/ so nothing is lost. Idempotent on already-v0.2 dirs.
+# data/.v0.1_backup/ so nothing is lost. Existing [miner] configs are
+# backfilled too. An explicit faucet_url = "" preserves auto-funding opt-out;
+# an absent key can gain the default on a later run. See README migration notes.
 updateconfig:
 	@test -d "$(DATA)" || { echo "error: $(DATA) is not a directory. Override with DATA=path/to/data."; exit 1; }
 	python3 scripts/upgrade-config.py "$(DATA)"
@@ -174,6 +180,7 @@ updateconfig:
 # Docker fallback for hosts on Python < 3.11 (e.g. Ubuntu 22.04, which ships
 # 3.10 and so doesn't have stdlib `tomllib`). python:3.12-alpine is ~20MB
 # and ships tomllib — no pip install needed because the script is stdlib-only.
+# Only data/ is mounted: sibling .env values are neither harvested nor migrated.
 updateconfig-docker:
 	@test -d "$(DATA)" || { echo "error: $(DATA) is not a directory. Override with DATA=path/to/data."; exit 1; }
 	docker run --rm \
