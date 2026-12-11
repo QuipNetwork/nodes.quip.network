@@ -175,7 +175,7 @@ python3 scripts/upgrade-config.py data
 Defaults to `./data`; override with `DATA=/path/to/data`. The converter:
 - moves every entry in `data/` (including your old `config.toml`) into `data/.v0.1_backup/`
 - writes a fresh `data/config.toml` in v0.3 shape, carrying over `node_name`, `public_host`, `public_port`, `log_level`, `node_log` and preserving backend tables (`[cpu]`, `[gpu]`, `[cuda.N]`, `[qpu]`, `[dwave]`, …) verbatim
-- moves the REST surface into `[dashboard]`. At quip-solver `v0.3.8`, the old `[miner].rest_host` and `[miner].rest_port` keys are ignored, not independently rejected. A missing backend causes rejection and may produce a diagnostic mentioning those old keys. The converter pins `listen` to `0.0.0.0:8086` because the dashboard image's Caddyfile proxies `/api/v1/*` to `quip-miner:8086`. It carries no v0.1 value over: those deployments often set `rest_port = 443` so the miner served TLS itself, which leaves Caddy's upstream unreachable
+- moves the REST surface into `[dashboard]`. At quip-solver `v0.3.9`, the old `[miner].rest_host` and `[miner].rest_port` keys are ignored, not independently rejected. A missing backend causes rejection and may produce a diagnostic mentioning those old keys. The converter pins `listen` to `0.0.0.0:8086` because the dashboard image's Caddyfile proxies `/api/v1/*` to `quip-miner:8086`. It carries no v0.1 value over: those deployments often set `rest_port = 443` so the miner served TLS itself, which leaves Caddy's upstream unreachable
 - adds `binary = "quip-cpu-sa"` to a `[cpu]` table that has none. v0.3 selects the miner variant with this key
 - warns when a QPU (`[dwave]`/`[qpu]`) is the only backend. A QPU rejects every job while its access-time budget is spent, and the coordinator drops a rejected job when nothing else can take it, so such a node mines nothing between refills. Adding `[cpu]` absorbs the rejections
 - warns when the config names no mining backend at all. v0.3 refuses to start without one of `[cpu]`, `[cuda.N]`, `[metal]`, `[dwave]`/`[qpu]`, and the converter reports this rather than choosing your hardware for you
@@ -441,7 +441,7 @@ The index persists in `dashboard-data-120/dashboard.db`, so it survives containe
 
 ### Validator setup
 
-Every `cpu` or `cuda` profile runs a local node with `--validator`. That alone does not make it one of the chain's active validators: on runtime 120 that takes owner-bound session keys, a bond and Foundation approval (see below). Mining registration is separate. What changes by deployment:
+Every `cpu` or `cuda` profile runs a local node with `--validator`. That alone does not make it one of the chain's active validators: since runtime 120 that takes owner-bound session keys, a bond and Foundation approval (see below). Mining registration is separate. What changes by deployment:
 
 - **Inbound `:20049`** (Caddy) — required for the dashboard/RPC surface to be reachable from the public internet.
 - **Inbound `:30333/tcp+udp`** (libp2p) — same priority as `:20049`. Lets other validators dial yours so you're a participating peer instead of a leaf. Mining works without it (outbound to bootnodes is enough), but your peer count stays in the single digits.
@@ -454,7 +454,7 @@ The validator boots against `chain-specs/aglais-network.json` by default (see [A
 
 Start the normal stack with `docker compose --profile cpu up -d` (or `cuda`). Ordinary miner operators do not need session keys.
 
-Joining the validator set is a separate, approved step on runtime 120. Follow the developers.quip.network guide [Run A Validator (TestNet)](https://developers.quip.network/docs/nodes/run-a-validator-testnet). In short: generate session keys bound to your stash with `author_rotateKeysWithOwner`, which returns the keys and an ownership proof; bond AGLS, register the keys with `session.set_keys(keys, proof)` and declare that you validate (the portal's **Bond & Validate** sends these together); then wait for the Quip Foundation to approve the stash and for the next validator election. Keys from plain `author_rotateKeys` carry no ownership proof and cannot be registered.
+Joining the validator set is a separate, approved step since runtime 120. Follow the developers.quip.network guide [Run A Validator (TestNet)](https://developers.quip.network/docs/nodes/run-a-validator-testnet). In short: generate session keys bound to your stash with `author_rotateKeysWithOwner`, which returns the keys and an ownership proof; bond AGLS, register the keys with `session.set_keys(keys, proof)` and declare that you validate (the portal's **Bond & Validate** sends these together); then wait for the Quip Foundation to approve the stash and for the next validator election. Keys from plain `author_rotateKeys` carry no ownership proof and cannot be registered.
 
 This stack runs the validator with `--unsafe-rpc-external --rpc-methods=safe`, so it refuses `author_rotateKeysWithOwner`, even from the same host. On a Linux host, use the guide's [Session keys on the Run A Node stack](https://developers.quip.network/docs/nodes/run-a-validator-testnet#session-keys-on-the-run-a-node-stack) recipe instead: it starts a short-lived second node on 127.0.0.1 that writes the keys into this validator's keystore. **Do not switch a publicly proxied validator to unsafe RPC to get around the refusal.** Authorized bootnode operators insert their genesis authority keys with the [bootnode key-insertion runbook](docs/testnet-deployment.md#session-keys-babe--grandpa) instead.
 
@@ -473,7 +473,7 @@ The compose stack joins **Aglais** by default. Aglais is the Quip test network, 
 | Chain id | `quip_testnet` |
 | Chain type | `Live` |
 | Genesis | `0xc7145a3f75f272fd19d27cf4466567f6fd893b87098d6b604078d467590b0e54` |
-| Runtime | spec `120`, transaction version `7` (read the current value with `state_getRuntimeVersion`) |
+| Runtime | spec `121` at the time of writing, transaction version `7` (read the current value with `state_getRuntimeVersion`) |
 | Token | `AGLS` (12 decimals, ss58Format=42) |
 | Protocol id | `agls-network` |
 | Bootnodes (embedded in spec) | `/dns4/bootnode-{1,2,3}.aglais.quip.network/tcp/30333/p2p/12D3KooW…` |

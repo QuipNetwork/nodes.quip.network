@@ -64,7 +64,7 @@ The base compose stack runs the validator with stock flags. Bootnode operators n
 
 ## Session keys (BABE / GRANDPA)
 
-Use this procedure only for an authorized authority slot, such as a bootnode: running `--validator` does not by itself put an account in the validator set. A new validator joins through the runtime 120 onboarding flow in the developers.quip.network guide [Run A Validator (TestNet)](https://developers.quip.network/docs/nodes/run-a-validator-testnet) instead: owner-bound session keys, a bond, and Foundation approval.
+Use this procedure only for an authorized authority slot, such as a bootnode: running `--validator` does not by itself put an account in the validator set. A new validator joins through the onboarding flow introduced in runtime 120, described in the developers.quip.network guide [Run A Validator (TestNet)](https://developers.quip.network/docs/nodes/run-a-validator-testnet) instead: owner-bound session keys, a bond, and Foundation approval.
 
 After the validator's first boot, insert hybrid BABE and GRANDPA keys derived from the operator's session mnemonic. The Aglais genesis pins the rotated H4/H2 (FN-DSA-512) public keys that each operator derived from the existing mnemonic. The keystore lives under the base path, so keys inserted for an earlier genesis are not visible to the new validator: insert them again.
 

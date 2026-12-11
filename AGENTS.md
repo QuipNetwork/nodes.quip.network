@@ -180,10 +180,10 @@ Every key that was "miner-as-peer" (P2P, TLS at the miner, gossip, TOFU pinning)
 
 | Change | Detail |
 |---|---|
-| `[miner].rest_host`, `[miner].rest_port` | Obsolete; use `[dashboard].listen`. At quip-solver v0.3.8 they are ignored, not independently rejected. A no-backend diagnostic may mention them as a migration hint. |
+| `[miner].rest_host`, `[miner].rest_port` | Obsolete; use `[dashboard].listen`. At quip-solver v0.3.9 they are ignored, not independently rejected. A no-backend diagnostic may mention them as a migration hint. |
 | `[dashboard]` table | `listen` plus `data_dir`. `listen` must match the dashboard image's Caddyfile, which proxies `/api/v1/*` to `quip-miner:8086`. Upstream's own template says `20100`; this stack uses `8086` and `config/quip-miner.toml` patches it. |
 | backend section | **required**. The coordinator refuses to start without one of `[cpu]`, `[cuda.N]`, `[metal]`, `[dwave]`/`[qpu]`. The converter warns instead of inventing one. |
-| `binary` per backend | Selects the miner variant. The v0.3.8 image template lists `quip-cpu-sa`, `quip-cpu-gibbs` and `quip-cpu-sb` as production binaries; inspect the selected image for its available binaries. The converter writes `quip-cpu-sa` into a `[cpu]` table that has none. |
+| `binary` per backend | Selects the miner variant. The v0.3.9 image template lists `quip-cpu-sa`, `quip-cpu-gibbs` and `quip-cpu-sb` as production binaries; inspect the selected image for its available binaries. The converter writes `quip-cpu-sa` into a `[cpu]` table that has none. |
 | `[miner].faucet_url` | Repointed at the Aglais faucet when it still names the retired testnet. |
 
 `config/config.example.toml` is the canonical documented example of the v0.3 schema.

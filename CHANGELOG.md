@@ -22,12 +22,12 @@ Foundation approval. Plain `author_rotateKeys` keys carry no ownership proof.
 
 D-Wave settings follow the monthly `budget` and `budget_reset_day` that
 quip-solver v0.3.5 introduced in place of the daily budget pool (current
-stable image: v0.3.8). Updating the image does not change an existing `data/config.toml`: replace the old budget keys there.
+stable image: v0.3.9). Updating the image does not change an existing `data/config.toml`: replace the old budget keys there.
 
 The docs also clarify destructive localdev behavior,
 public/unsafe RPC exposure, required post-conversion address settings, droplet
 ports and backups, and moving image tags versus resolved digests. At
-quip-solver v0.3.6 through v0.3.8, `[cuda.N]` selects device N, omitted `node_name` falls back
+quip-solver v0.3.6 through v0.3.9, `[cuda.N]` selects device N, omitted `node_name` falls back
 to the SS58 account, and legacy REST keys are ignored rather than independently
 fatal.
 
