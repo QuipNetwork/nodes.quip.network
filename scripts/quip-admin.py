@@ -17,7 +17,7 @@ the chain's own `quip_signer` binding, built from
 
 Requires `quip_signer` and `xxhash`. Build and run in a venv:
 
-    git clone --depth 1 https://gitlab.com/quip.network/quip-validator.git
+    git clone --depth 1 https://github.com/QuipNetwork/quip-validator.git
     (cd quip-validator/crates/transaction-crypto-py && maturin build --release --out /tmp/w)
     uv run --with xxhash --with /tmp/w/quip_signer-*.whl \
         python scripts/quip-admin.py --help
