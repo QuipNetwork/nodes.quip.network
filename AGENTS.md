@@ -276,5 +276,5 @@ Verify any port from the public internet with `curl https://check.quip.network/c
 - [README.md](README.md) — operator-facing deployment guide.
 - [CHANGELOG.md](CHANGELOG.md) — same v0.1 → v0.2 changes, framed as release notes.
 - [docs/testnet-deployment.md](docs/testnet-deployment.md) — bootnode operator runbook.
-- [`quip-validator/runtime/src/genesis_config_presets.rs`](https://gitlab.com/quip.network/quip-validator/-/blob/main/runtime/src/genesis_config_presets.rs) — upstream genesis authorities, Foundation members and faucet authority.
-- [`quip-validator/scripts/derive-operator-keys.sh`](https://gitlab.com/quip.network/quip-validator/-/blob/main/scripts/derive-operator-keys.sh) — operator key derivation.
+- [`quip-validator/runtime/src/genesis_config_presets.rs`](https://github.com/QuipNetwork/quip-validator/blob/main/runtime/src/genesis_config_presets.rs) — upstream genesis authorities, Foundation members and faucet authority.
+- [`quip-validator/scripts/derive-operator-keys.sh`](https://github.com/QuipNetwork/quip-validator/blob/main/scripts/derive-operator-keys.sh) — operator key derivation.

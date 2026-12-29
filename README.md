@@ -26,7 +26,7 @@ Caddy is the single front door for HTTP/WS traffic; libp2p binds `:30333` direct
 
 **Inbound ports** every public deployment should open: `:20049` (Caddy — required for the dashboard/RPC/telemetry surface), `:30333/tcp+udp` (libp2p peer dials — strongly recommended so other validators can connect inbound and your node can be a useful peer), and `:80`+`:443` (Caddy TLS — only if you want HTTPS via HTTP-01 ACME). Without `:30333`, your validator still mines and gossips outbound through the bootnodes, but won't accept inbound peer dials — you become a leaf in the mesh rather than a participating peer.
 
-Verify your ports are open from the public internet via [`check.quip.network`](https://gitlab.com/quip.network/check.quip.network) — run the curls from the host itself; the service uses the caller's source IP so you can't misdirect it at a different target:
+Verify your ports are open from the public internet via [`check.quip.network`](https://github.com/QuipNetwork/check.quip.network) — run the curls from the host itself; the service uses the caller's source IP so you can't misdirect it at a different target:
 
 ```bash
 curl -sS https://check.quip.network/checkport?port=20049
@@ -448,7 +448,7 @@ Every `cpu` or `cuda` profile runs a local node with `--validator`. That alone d
 - **TLS for the public RPC** is best-effort and Caddy-driven. Set `QUIP_HOSTNAME` to your real DNS name + `CERT_EMAIL`, open port 80 (HTTP-01) or wire DNS-01, and Caddy serves `wss://<host>/rpc` and `wss://<host>:20049/rpc`. Without those, the validator still runs locally and is reachable on the compose network (`ws://quip-validator:9944`) — only the public WSS endpoint is gated on the cert.
 - **Docker Compose v2.20+** for the `depends_on.required: false` flag used to make the validator a soft dependency of the miner. On older versions, remove that line from `docker-compose.yml` (miner will retry RPC connection on startup either way).
 
-After bringing the stack up, verify `:20049` and `:30333` are reachable from the public internet via [`check.quip.network`](https://gitlab.com/quip.network/check.quip.network) — see the [architecture section](#architecture) for the exact curl invocations.
+After bringing the stack up, verify `:20049` and `:30333` are reachable from the public internet via [`check.quip.network`](https://github.com/QuipNetwork/check.quip.network) — see the [architecture section](#architecture) for the exact curl invocations.
 
 The validator boots against `chain-specs/aglais-network.json` by default (see [Aglais](#aglais-the-quip-test-network) below). For a self-contained dev chain, use `make localdev` (see [Local dev chain](#local-dev-chain)).
 
@@ -501,7 +501,7 @@ To check it, boot it offline and read the genesis:
 
 ```bash
 docker run --rm --network none --platform linux/amd64 -v "$PWD/chain-specs:/spec:ro" \
-  registry.gitlab.com/quip.network/quip-validator/quip-network-node:v0.5.0-rc2 \
+  ghcr.io/quipnetwork/quip-validator/quip-network-node:v0.5.0-rc2 \
   --chain=/spec/aglais-network.json --tmp --rpc-port 9944 --rpc-external &
 # then: chain_getBlockHash(0) == 0xc7145a3f75f272fd19d27cf4466567f6fd893b87098d6b604078d467590b0e54
 ```
@@ -522,7 +522,7 @@ Keep the committed spec across ordinary image and runtime upgrades: a runtime up
 
 #### Authorities
 
-Genesis authorities, Foundation members and the faucet authority are committed in [`quip-validator/runtime/src/genesis_config_presets.rs`](https://gitlab.com/quip.network/quip-validator/-/blob/main/runtime/src/genesis_config_presets.rs), and operator keys are derived with [`quip-validator/scripts/derive-operator-keys.sh`](https://gitlab.com/quip.network/quip-validator/-/blob/main/scripts/derive-operator-keys.sh). The bootnode key-insertion steps are in [docs/testnet-deployment.md](docs/testnet-deployment.md#session-keys-babe--grandpa).
+Genesis authorities, Foundation members and the faucet authority are committed in [`quip-validator/runtime/src/genesis_config_presets.rs`](https://github.com/QuipNetwork/quip-validator/blob/main/runtime/src/genesis_config_presets.rs), and operator keys are derived with [`quip-validator/scripts/derive-operator-keys.sh`](https://github.com/QuipNetwork/quip-validator/blob/main/scripts/derive-operator-keys.sh). The bootnode key-insertion steps are in [docs/testnet-deployment.md](docs/testnet-deployment.md#session-keys-babe--grandpa).
 
 #### Seeding the mining topology
 
@@ -542,7 +542,7 @@ To join a private network with its own spec, point `QUIP_CHAIN_SPEC` in `.env` a
 
 ### Faucet
 
-The `faucet` profile adds a small HTTP service. Its `/request` endpoint sends `Balances.transfer_keep_alive` from a dedicated base wallet. The funder tops that base wallet up with a signed `FaucetOps.mint`, which the runtime accepts only from the `FaucetOps.Authority` account while the faucet is enabled: the faucet reads both at startup and exits if the funder is not that account or the faucet is not enabled. The bundled configuration is intended for a dev chain, whose genesis makes the default funder, `//Alice`, the faucet authority and enables the faucet. The funder can be a URI such as `//Alice`, a raw seed or a mnemonic; see the [faucet documentation](https://gitlab.com/quip.network/faucet) before any other deployment. A faucet-only stack (`--profile faucet` with no `cpu` or `cuda` profile) also brings up the dashboard container, which binds ports `80`, `443`, and `20049`.
+The `faucet` profile adds a small HTTP service. Its `/request` endpoint sends `Balances.transfer_keep_alive` from a dedicated base wallet. The funder tops that base wallet up with a signed `FaucetOps.mint`, which the runtime accepts only from the `FaucetOps.Authority` account while the faucet is enabled: the faucet reads both at startup and exits if the funder is not that account or the faucet is not enabled. The bundled configuration is intended for a dev chain, whose genesis makes the default funder, `//Alice`, the faucet authority and enables the faucet. The funder can be a URI such as `//Alice`, a raw seed or a mnemonic; see the [faucet documentation](https://github.com/QuipNetwork/faucet) before any other deployment. A faucet-only stack (`--profile faucet` with no `cpu` or `cuda` profile) also brings up the dashboard container, which binds ports `80`, `443`, and `20049`.
 
 ```bash
 # Start the dev-funded faucet as part of the disposable localdev stack:
