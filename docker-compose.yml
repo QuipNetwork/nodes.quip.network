@@ -264,7 +264,7 @@ services:
 
   # Optional faucet sidecar. Layered additively on top of a validator profile:
   #   docker compose --profile cpu --profile faucet up -d
-  # See https://gitlab.com/quip.network/faucet for the upstream image.
+  # See https://github.com/QuipNetwork/faucet for the upstream image.
   quip-faucet:
     image: registry.gitlab.com/quip.network/faucet:${QUIP_FAUCET_TAG:-${CHANNEL:-beta}}
     pull_policy: always

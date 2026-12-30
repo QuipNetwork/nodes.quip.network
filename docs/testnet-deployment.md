@@ -30,7 +30,7 @@ DNS is operator-managed; this repo does not provision A records.
 
 ## Node key
 
-Each bootnode operator holds the private libp2p key whose hash matches the peer id embedded in the chain spec. The key is generated once (offline) by the network operator who derives all three slots, then distributed to the bootnode operators via the procedure in [`quip-validator/docs/testnet-keys.md`](https://gitlab.com/quip.network/quip-validator/-/blob/main/docs/testnet-keys.md).
+Each bootnode operator holds the private libp2p key whose hash matches the peer id embedded in the chain spec. The key is generated once (offline) by the network operator who derives all three slots, then distributed to the bootnode operators via the procedure in [`quip-validator/docs/testnet-keys.md`](https://github.com/QuipNetwork/quip-validator/-/blob/main/docs/testnet-keys.md).
 
 On the host, place the key at `./data/aglais-120-chain-db/node-key`, which is `/data/node-key` inside the validator container (the directory is gitignored). Pass it with the `--node-key-file` flag. The peer ids stay the same across Aglais relaunches, so copy the key from the old base path:
 
@@ -64,7 +64,7 @@ The base compose stack runs the validator with stock flags. Bootnode operators n
 
 ## Session keys (BABE / GRANDPA)
 
-After the validator's first boot, insert hybrid BABE and GRANDPA keys derived from the operator's session mnemonic. The Aglais genesis pins the rotated H4/H2 (FN-DSA-512) public keys that each operator derived from the existing mnemonic. The keystore lives under the base path, so keys inserted for an earlier genesis are not visible to the new validator: insert them again. Procedure from [`quip-validator/docs/testnet-keys.md`](https://gitlab.com/quip.network/quip-validator/-/blob/main/docs/testnet-keys.md), executed inside the validator container so the keystore mount picks them up:
+After the validator's first boot, insert hybrid BABE and GRANDPA keys derived from the operator's session mnemonic. The Aglais genesis pins the rotated H4/H2 (FN-DSA-512) public keys that each operator derived from the existing mnemonic. The keystore lives under the base path, so keys inserted for an earlier genesis are not visible to the new validator: insert them again. Procedure from [`quip-validator/docs/testnet-keys.md`](https://github.com/QuipNetwork/quip-validator/-/blob/main/docs/testnet-keys.md), executed inside the validator container so the keystore mount picks them up:
 
 ```bash
 docker compose exec quip-validator \
@@ -120,5 +120,5 @@ Bootnodes that fail the `:30333` check will keep gossiping outbound but no one c
 ## See also
 
 - [`README.md`](../README.md) — main deployment guide (miners + non-bootnode operators)
-- [`quip-validator/docs/genesis-quip-testnet.md`](https://gitlab.com/quip.network/quip-validator/-/blob/main/docs/genesis-quip-testnet.md) — full authorities + sudo + key procedure
-- [`quip-validator/docs/testnet-keys.md`](https://gitlab.com/quip.network/quip-validator/-/blob/main/docs/testnet-keys.md) — operator key derivation + insertion procedure
+- [`quip-validator/docs/genesis-quip-testnet.md`](https://github.com/QuipNetwork/quip-validator/-/blob/main/docs/genesis-quip-testnet.md) — full authorities + sudo + key procedure
+- [`quip-validator/docs/testnet-keys.md`](https://github.com/QuipNetwork/quip-validator/-/blob/main/docs/testnet-keys.md) — operator key derivation + insertion procedure

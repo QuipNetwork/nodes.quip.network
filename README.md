@@ -477,7 +477,7 @@ Do not hand-edit `chain-specs/aglais-network.json`.
 
 #### Authorities
 
-Genesis authorities, sudo, and the full set-keys procedure live in [`quip-validator/docs/genesis-quip-testnet.md`](https://gitlab.com/quip.network/quip-validator/-/blob/main/docs/genesis-quip-testnet.md). Operator key handling is documented in [`quip-validator/docs/testnet-keys.md`](https://gitlab.com/quip.network/quip-validator/-/blob/main/docs/testnet-keys.md).
+Genesis authorities, sudo, and the full set-keys procedure live in [`quip-validator/docs/genesis-quip-testnet.md`](https://github.com/QuipNetwork/quip-validator/-/blob/main/docs/genesis-quip-testnet.md). Operator key handling is documented in [`quip-validator/docs/testnet-keys.md`](https://github.com/QuipNetwork/quip-validator/-/blob/main/docs/testnet-keys.md).
 
 #### Seeding the mining topology
 
@@ -497,7 +497,7 @@ To join a private network with its own spec, point `QUIP_CHAIN_SPEC` in `.env` a
 
 ### Faucet
 
-The `faucet` profile adds a small HTTP service that signs `Balances.transferKeepAlive` extrinsics from a funded URI-derived account. **Currently dev-only**: the funder is one of `//Alice`, `//Bob`, or `//Alice//stash` and must be funded at genesis on the chain you are running against. Real-keystore support is on the roadmap (see https://gitlab.com/quip.network/faucet). A faucet-only stack (`--profile faucet` with no `cpu` or `cuda` profile) also brings up the dashboard container, which binds ports `80`, `443`, and `20049`.
+The `faucet` profile adds a small HTTP service that signs `Balances.transferKeepAlive` extrinsics from a funded URI-derived account. **Currently dev-only**: the funder is one of `//Alice`, `//Bob`, or `//Alice//stash` and must be funded at genesis on the chain you are running against. Real-keystore support is on the roadmap (see https://github.com/QuipNetwork/faucet). A faucet-only stack (`--profile faucet` with no `cpu` or `cuda` profile) also brings up the dashboard container, which binds ports `80`, `443`, and `20049`.
 
 ```bash
 # Activate alongside any validator profile (one or both):
