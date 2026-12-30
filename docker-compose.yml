@@ -42,7 +42,7 @@ services:
   # carries D-Wave settings and legacy PUID/PGID passthrough; the miner
   # entrypoint ignores PUID/PGID and runs as quip (1000:1000).
   cpu:
-    image: registry.gitlab.com/quip.network/quip-solver/v0.3/quip-solver:${QUIP_MINER_TAG:-${CHANNEL:-beta}}
+    image: ghcr.io/quipnetwork/quip-solver/v0.3/quip-solver:${QUIP_MINER_TAG:-${CHANNEL:-beta}}
     pull_policy: always
     container_name: quip-cpu
     restart: unless-stopped
@@ -119,7 +119,7 @@ services:
         required: false
 
   cuda:
-    image: registry.gitlab.com/quip.network/quip-solver/v0.3/quip-solver-cuda:${QUIP_MINER_TAG:-${CHANNEL:-beta}}
+    image: ghcr.io/quipnetwork/quip-solver/v0.3/quip-solver-cuda:${QUIP_MINER_TAG:-${CHANNEL:-beta}}
     pull_policy: always
     container_name: quip-cuda
     restart: unless-stopped
@@ -197,7 +197,7 @@ services:
     # On CHANNEL like every other image; both channels run Aglais.
     # QUIP_VALIDATOR_TAG overrides CHANNEL. This stack does not use `latest`
     # as a release pointer: do not name it.
-    image: registry.gitlab.com/quip.network/quip-validator/quip-network-node:${QUIP_VALIDATOR_TAG:-${CHANNEL:-beta}}
+    image: ghcr.io/quipnetwork/quip-validator/quip-network-node:${QUIP_VALIDATOR_TAG:-${CHANNEL:-beta}}
     pull_policy: always
     container_name: quip-validator
     restart: unless-stopped
@@ -273,9 +273,9 @@ services:
 
   # Optional faucet sidecar. Layered additively on top of a validator profile:
   #   docker compose --profile cpu --profile faucet up -d
-  # See https://gitlab.com/quip.network/faucet for the upstream image.
+  # See https://github.com/QuipNetwork/faucet for the upstream image.
   quip-faucet:
-    image: registry.gitlab.com/quip.network/faucet:${QUIP_FAUCET_TAG:-${CHANNEL:-beta}}
+    image: ghcr.io/quipnetwork/faucet:${QUIP_FAUCET_TAG:-${CHANNEL:-beta}}
     pull_policy: always
     container_name: quip-faucet
     restart: unless-stopped
@@ -314,7 +314,7 @@ services:
   # Caddyfile mounts one over /etc/caddy/Caddyfile in
   # docker-compose.override.yml.
   dashboard:
-    image: registry.gitlab.com/quip.network/dashboard.quip.network:${QUIP_DASHBOARD_TAG:-${CHANNEL:-beta}}
+    image: ghcr.io/quipnetwork/dashboard.quip.network:${QUIP_DASHBOARD_TAG:-${CHANNEL:-beta}}
     pull_policy: always
     container_name: quip-dashboard
     restart: unless-stopped

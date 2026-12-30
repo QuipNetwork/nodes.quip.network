@@ -129,7 +129,7 @@ Reconnect over SSH as `deploy` after the Docker group change. Run the deployment
 ### 4.1 Clone the deployment repo
 
 ```bash
-git clone https://gitlab.com/quip.network/nodes.quip.network.git ~/app
+git clone https://github.com/QuipNetwork/nodes.quip.network.git ~/app
 cd ~/app
 
 # Optional, Linux host networking tuning (BBR/fq):

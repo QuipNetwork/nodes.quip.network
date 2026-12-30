@@ -30,7 +30,7 @@ DNS is operator-managed; this repo does not provision A records.
 
 ## Node key
 
-Each bootnode operator holds the private libp2p node key whose peer id is embedded in the chain spec. Each operator generates the key for its slot offline with [`quip-validator/scripts/derive-operator-keys.sh`](https://gitlab.com/quip.network/quip-validator/-/blob/main/scripts/derive-operator-keys.sh) and shares only the public bundle with the release coordinator.
+Each bootnode operator holds the private libp2p node key whose peer id is embedded in the chain spec. Each operator generates the key for its slot offline with [`quip-validator/scripts/derive-operator-keys.sh`](https://github.com/QuipNetwork/quip-validator/blob/main/scripts/derive-operator-keys.sh) and shares only the public bundle with the release coordinator.
 
 On the host, place the key at `./data/aglais-120-chain-db/node-key`, which is `/data/node-key` inside the validator container (the directory is gitignored). Pass it with the `--node-key-file` flag. The peer ids stay the same across Aglais relaunches, so copy the key from the previous base path, `data/aglais-119-chain-db` (or `data/aglais-chain-db` on a host that skipped the October relaunch). `cp -n` leaves a key that is already in place untouched:
 
@@ -43,7 +43,7 @@ cp -n data/aglais-119-chain-db/node-key data/aglais-120-chain-db/node-key
 # Verify the on-disk key matches the published peer id (run on the host)
 docker run --rm -v "$PWD/data/aglais-120-chain-db:/data:ro" \
   --entrypoint /usr/local/bin/quip-network-node \
-  registry.gitlab.com/quip.network/quip-validator/quip-network-node:v0.5.0-rc2 \
+  ghcr.io/quipnetwork/quip-validator/quip-network-node:v0.5.0-rc2 \
   key inspect-node-key --file /data/node-key
 # Output: 12D3KooW... — must match this slot's peer id in chain-specs/aglais-network.json
 ```
@@ -124,5 +124,5 @@ Bootnodes that fail the `:30333` check will keep gossiping outbound but no one c
 ## See also
 
 - [`README.md`](../README.md) — main deployment guide (miners + non-bootnode operators)
-- [`quip-validator/runtime/src/genesis_config_presets.rs`](https://gitlab.com/quip.network/quip-validator/-/blob/main/runtime/src/genesis_config_presets.rs) — genesis authorities, Foundation members and faucet authority
-- [`quip-validator/scripts/derive-operator-keys.sh`](https://gitlab.com/quip.network/quip-validator/-/blob/main/scripts/derive-operator-keys.sh) — operator key derivation
+- [`quip-validator/runtime/src/genesis_config_presets.rs`](https://github.com/QuipNetwork/quip-validator/blob/main/runtime/src/genesis_config_presets.rs) — genesis authorities, Foundation members and faucet authority
+- [`quip-validator/scripts/derive-operator-keys.sh`](https://github.com/QuipNetwork/quip-validator/blob/main/scripts/derive-operator-keys.sh) — operator key derivation
